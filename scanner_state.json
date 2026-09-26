@@ -1,0 +1,32 @@
+{
+  "EUR/USD": {
+    "direction": "SELL",
+    "last_action": "SELL",
+    "last_notified_bar": "2026-09-25 20:00",
+    "last_notified_time": 1790388537.977972
+  },
+  "GBP/USD": {
+    "direction": "NEUTRAL",
+    "last_action": "NEUTRAL",
+    "last_notified_bar": null,
+    "last_notified_time": 0
+  },
+  "USD/CAD": {
+    "direction": "NEUTRAL",
+    "last_action": "NEUTRAL",
+    "last_notified_bar": null,
+    "last_notified_time": 0
+  },
+  "NZD/USD": {
+    "direction": "NEUTRAL",
+    "last_action": "NEUTRAL",
+    "last_notified_bar": null,
+    "last_notified_time": 0
+  },
+  "AUD/JPY": {
+    "direction": "NEUTRAL",
+    "last_action": "NEUTRAL",
+    "last_notified_bar": null,
+    "last_notified_time": 0
+  }
+}

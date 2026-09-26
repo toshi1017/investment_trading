@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FX Trading Assistant | 低リスク分析＆ペーパートレード</title>
+  
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  
+  <!-- FontAwesome for Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- TradingView Lightweight Charts (Standalone) -->
+  <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <!-- Top Navigation Bar -->
+  <header class="navbar">
+    <div class="nav-brand">
+      <div class="logo-icon">
+        <i class="fa-solid fa-chart-line"></i>
+      </div>
+      <div>
+        <h1 class="logo-title">FX SMART SHIELD</h1>
+        <span class="logo-subtitle">低リスク取引支援＆シミュレーション（初期資金10万円モデル）</span>
+      </div>
+    </div>
+
+    <div class="nav-actions">
+      <button class="btn-refresh" id="btn-open-notify-modal" title="LINE・Discord通知設定">
+        <i class="fa-solid fa-bell"></i> <span id="notify-btn-label">通知設定</span>
+        <span class="notify-status-indicator" id="nav-notify-indicator"></span>
+      </button>
+      <button class="btn-refresh" id="btn-refresh-all" title="全データ再取得">
+        <i class="fa-solid fa-rotate"></i> 更新
+      </button>
+      <div class="connection-status online">
+        <span class="status-dot"></span>
+        <span class="status-text">市場接続中</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Multi-Pair Status Overview Board (All 5 Pairs at a glance) -->
+  <section class="overview-board-container">
+    <div class="overview-board-header">
+      <div class="overview-title">
+        <i class="fa-solid fa-layer-group text-cyan"></i>
+        <span>全銘柄リアルタイム・ステータス一括モニター（1時間足・低リスク判定）</span>
+      </div>
+      <span class="overview-hint"><i class="fa-solid fa-arrow-pointer"></i> カードをクリックしてチャートを即座に切替</span>
+    </div>
+    <div class="overview-cards-grid" id="all-pairs-board">
+      <!-- 5 Pairs Status Cards will be populated by JS -->
+      <div class="overview-card skeleton-card"></div>
+      <div class="overview-card skeleton-card"></div>
+      <div class="overview-card skeleton-card"></div>
+      <div class="overview-card skeleton-card"></div>
+      <div class="overview-card skeleton-card"></div>
+    </div>
+  </section>
+
+  <!-- Main Container -->
+  <main class="dashboard-grid">
+    
+    <!-- Left Column: Chart & Indicator Panel -->
+    <section class="card chart-section">
+      <!-- Chart Controls Header -->
+      <div class="chart-header">
+        <div class="pair-selector-group" id="pair-selector">
+          <button class="pair-btn active" data-symbol="EUR/USD">EUR/USD</button>
+          <button class="pair-btn" data-symbol="GBP/USD">GBP/USD</button>
+          <button class="pair-btn" data-symbol="USD/CAD">USD/CAD</button>
+          <button class="pair-btn" data-symbol="NZD/USD">NZD/USD</button>
+          <button class="pair-btn" data-symbol="AUD/JPY">AUD/JPY</button>
+        </div>
+
+        <div class="chart-options">
+          <!-- Timeframe selector -->
+          <div class="segmented-control" id="timeframe-selector">
+            <button class="seg-btn" data-tf="15m">15分</button>
+            <button class="seg-btn active" data-tf="1h">1時間</button>
+            <button class="seg-btn" data-tf="4h">4時間</button>
+            <button class="seg-btn" data-tf="1d">日足</button>
+          </div>
+
+          <!-- Indicator Toggles -->
+          <div class="indicator-toggles">
+            <label class="toggle-chip active" id="toggle-ema">
+              <input type="checkbox" checked hidden>
+              <span>EMA(20/50/200)</span>
+            </label>
+            <label class="toggle-chip active" id="toggle-bb">
+              <input type="checkbox" checked hidden>
+              <span>ボリンジャーバンド</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Current Price & Signal Highlight Banner -->
+      <div class="price-banner" id="price-banner">
+        <div class="price-main">
+          <span class="pair-name-display" id="disp-pair">EUR/USD (ユーロ/米ドル)</span>
+          <span class="pair-price-display font-mono" id="disp-price">---.--</span>
+          <span class="pair-change font-mono" id="disp-change">0.0 (0.00%)</span>
+        </div>
+        <div class="signal-tag-wrapper">
+          <div class="stability-tag" title="毎時00分の確定足で判定（足の形成中に判定がコロコロ変わるブレを防止）">
+            <i class="fa-solid fa-lock"></i> 確定足判定
+          </div>
+          <div class="signal-badge badge-neutral" id="badge-signal">
+            <span class="signal-pulse"></span>
+            <span id="badge-signal-text">判定中...</span>
+          </div>
+          <div class="confidence-meter" id="conf-meter-wrapper" title="低リスク条件の合致スコア">
+            <div class="confidence-fill" id="conf-meter-fill" style="width: 50%;"></div>
+            <span class="confidence-label font-mono" id="conf-meter-label">安全度: 50%</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Main Candlestick Chart -->
+      <div class="chart-container" id="candlestick-chart-box">
+        <div class="chart-overlay-loader" id="chart-loader">
+          <i class="fa-solid fa-circle-notch fa-spin"></i> チャート読み込み中...
+        </div>
+      </div>
+
+      <!-- Sub Chart: MACD & RSI Split -->
+      <div class="sub-charts-container">
+        <div class="sub-chart-box">
+          <div class="sub-chart-header">
+            <span><i class="fa-solid fa-wave-square"></i> MACD (12, 26, 9)</span>
+            <span class="font-mono text-muted text-sm" id="disp-macd-val">MACD: -- | Signal: --</span>
+          </div>
+          <div class="sub-chart-canvas" id="macd-chart-box"></div>
+        </div>
+        <div class="sub-chart-box">
+          <div class="sub-chart-header">
+            <span><i class="fa-solid fa-gauge"></i> RSI (14) - 安全帯 40〜60</span>
+            <span class="font-mono text-muted text-sm" id="disp-rsi-val">RSI: --</span>
+          </div>
+          <div class="sub-chart-canvas" id="rsi-chart-box"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column: Signals, Manual Order Guide & Paper Trading -->
+    <aside class="dashboard-sidebar">
+      
+      <!-- Tab Switcher for Sidebar -->
+      <div class="sidebar-tabs">
+        <button class="sidebar-tab active" data-tab="tab-signal">
+          <i class="fa-solid fa-shield-halved"></i> 低リスク判定＆発注ガイド
+        </button>
+        <button class="sidebar-tab" data-tab="tab-paper">
+          <i class="fa-solid fa-wallet"></i> 仮想口座（10万円）
+        </button>
+        <button class="sidebar-tab" data-tab="tab-backtest">
+          <i class="fa-solid fa-clock-rotate-left"></i> バックテスト検証
+        </button>
+      </div>
+
+      <!-- TAB 1: Signal & Manual Order Assistant -->
+      <div class="tab-content active" id="tab-signal">
+        
+        <!-- Multi-Pair Status Quick Table Card -->
+        <div class="card all-pairs-table-card">
+          <div class="card-header">
+            <h3><i class="fa-solid fa-list-check"></i> 全銘柄ステータス一覧比較</h3>
+            <span class="text-xs text-muted">1時間足判定</span>
+          </div>
+          <div class="all-pairs-table-wrap">
+            <table class="data-table all-pairs-table" id="all-pairs-summary-table">
+              <thead>
+                <tr>
+                  <th>銘柄</th>
+                  <th>現在レート</th>
+                  <th>ステータス</th>
+                  <th>MACD判定</th>
+                  <th>安全度</th>
+                  <th>切替</th>
+                </tr>
+              </thead>
+              <tbody id="all-pairs-summary-tbody">
+                <tr><td colspan="6" class="text-center text-muted">判定データ取得中...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Signal Summary Card -->
+        <div class="card signal-card">
+          <div class="card-header">
+            <h3><i class="fa-solid fa-compass"></i> <span id="current-pair-signal-title">選択銘柄</span> の戦略判定と根拠</h3>
+            <span class="risk-badge">低リスク特化</span>
+          </div>
+
+          <!-- Reason Checklist -->
+          <div class="analysis-reasons" id="signal-reasons-list">
+            <div class="reason-item skeleton"></div>
+            <div class="reason-item skeleton"></div>
+          </div>
+
+          <!-- Domestic FX Manual Order Guide Box -->
+          <div class="order-guide-box">
+            <div class="guide-box-header">
+              <span class="guide-title">
+                <i class="fa-solid fa-pen-to-square"></i> 国内FX 手動発注ガイド（推奨値）
+              </span>
+              <span class="guide-note">資金10万円・許容損失1.5%・レバレッジ25倍計算</span>
+            </div>
+
+            <div class="guide-grid">
+              <div class="guide-col">
+                <span class="guide-label">売買区分</span>
+                <span class="guide-val font-mono highlight-txt" id="guide-action">--</span>
+              </div>
+              <div class="guide-col">
+                <span class="guide-label">推奨通貨量 (ロット)</span>
+                <span class="guide-val font-mono" id="guide-units">-- 通貨 (0.00 Lot)</span>
+              </div>
+              <div class="guide-col">
+                <span class="guide-label">エントリー目安</span>
+                <span class="guide-val font-mono" id="guide-entry">--</span>
+              </div>
+              <div class="guide-col">
+                <span class="guide-label">損切り (SL) 目安</span>
+                <span class="guide-val font-mono text-danger" id="guide-sl">--</span>
+              </div>
+              <div class="guide-col">
+                <span class="guide-label">利確 (TP) 目安</span>
+                <span class="guide-val font-mono text-success" id="guide-tp">--</span>
+              </div>
+              <div class="guide-col">
+                <span class="guide-label">リスクリワード比</span>
+                <span class="guide-val font-mono" id="guide-rr">1 : 1.8</span>
+              </div>
+              <div class="guide-col">
+                <span class="guide-label">想定損失額 (最大)</span>
+                <span class="guide-val font-mono text-danger" id="guide-loss">-¥1,500</span>
+              </div>
+              <div class="guide-col">
+                <span class="guide-label">想定利益額 (目標)</span>
+                <span class="guide-val font-mono text-success" id="guide-profit">+¥2,700</span>
+              </div>
+              <div class="guide-col full-width">
+                <span class="guide-label">必要証拠金目安 (余力使用率)</span>
+                <span class="guide-val font-mono" id="guide-margin">¥0 (0.0%)</span>
+              </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="guide-actions">
+              <button class="btn btn-outline" id="btn-copy-order" title="国内FX画面へ入力用テキストをコピー">
+                <i class="fa-regular fa-copy"></i> 発注情報をコピー
+              </button>
+              <button class="btn btn-primary" id="btn-paper-quick-order">
+                <i class="fa-solid fa-play"></i> この条件で仮想発注（デモ）
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Risk Management Rules Mini Card -->
+        <div class="card mini-rules-card">
+          <h4><i class="fa-solid fa-lightbulb"></i> 初心者向け低リスク運用の鉄則</h4>
+          <ul class="rules-list">
+            <li><strong>1回の最大損失は資金の2%以内（2,000円以内）</strong>に厳格管理</li>
+            <li>RSIが70以上の高値追いや30以下の安値売りは<strong>見送り</strong></li>
+            <li>MACDクロス直後かつEMA200と同方向の<strong>順張り押し目</strong>のみ狙う</li>
+            <li>エントリーと同時に必ず<strong>逆指値（損切り）</strong>を設定</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- TAB 2: Virtual Paper Portfolio -->
+      <div class="tab-content" id="tab-paper">
+        <div class="card portfolio-card">
+          <div class="card-header">
+            <h3><i class="fa-solid fa-coins"></i> 仮想口座ステータス（10万円スタート）</h3>
+            <button class="btn-sm btn-ghost text-danger" id="btn-reset-account" title="初期資金10万円にリセット">
+              <i class="fa-solid fa-arrow-rotate-left"></i> リセット
+            </button>
+          </div>
+
+          <!-- Account Balance Cards -->
+          <div class="balance-summary-grid">
+            <div class="bal-card">
+              <span class="bal-label">口座残高</span>
+              <span class="bal-val font-mono" id="port-balance">¥100,000</span>
+            </div>
+            <div class="bal-card">
+              <span class="bal-label">有効証拠金</span>
+              <span class="bal-val font-mono" id="port-equity">¥100,000</span>
+            </div>
+            <div class="bal-card">
+              <span class="bal-label">評価損益（含み）</span>
+              <span class="bal-val font-mono" id="port-unrealized">¥0</span>
+            </div>
+            <div class="bal-card">
+              <span class="bal-label">証拠金維持率</span>
+              <span class="bal-val font-mono" id="port-margin-level">-- %</span>
+            </div>
+          </div>
+
+          <!-- Open Positions Section -->
+          <div class="section-title-bar">
+            <h4>保有中ポジション (<span id="open-pos-count">0</span>)</h4>
+          </div>
+          <div class="positions-table-wrap">
+            <table class="data-table" id="positions-table">
+              <thead>
+                <tr>
+                  <th>銘柄</th>
+                  <th>売買</th>
+                  <th>数量</th>
+                  <th>建値</th>
+                  <th>現在値</th>
+                  <th>含み損益</th>
+                  <th>決済</th>
+                </tr>
+              </thead>
+              <tbody id="positions-tbody">
+                <tr>
+                  <td colspan="7" class="text-center text-muted">保有中のポジションはありません</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Trade History Section -->
+          <div class="section-title-bar" style="margin-top: 1.5rem;">
+            <h4>約定・決済履歴</h4>
+            <div class="stats-mini-summary" id="history-stats">
+              <span>勝率: <b class="font-mono" id="hist-winrate">0.0%</b></span>
+              <span>損益: <b class="font-mono" id="hist-total-pnl">¥0</b></span>
+            </div>
+          </div>
+          <div class="history-table-wrap">
+            <table class="data-table" id="history-table">
+              <thead>
+                <tr>
+                  <th>日時</th>
+                  <th>銘柄</th>
+                  <th>売買</th>
+                  <th>損益 (円)</th>
+                  <th>決済理由</th>
+                </tr>
+              </thead>
+              <tbody id="history-tbody">
+                <tr>
+                  <td colspan="5" class="text-center text-muted">履歴はありません</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: Strategy Backtesting -->
+      <div class="tab-content" id="tab-backtest">
+        <div class="card backtest-card">
+          <div class="card-header">
+            <h3><i class="fa-solid fa-chart-pie"></i> 低リスク戦略 過去検証（バックテスト）</h3>
+          </div>
+          <p class="text-muted text-sm" style="margin-bottom: 1rem;">
+            現在の低リスクルール（EMAトレンド × MACDクロス × RSIフィルタ × リスク1.5%）で過去相場を運用した場合のシミュレーションです。
+          </p>
+
+          <!-- Backtest Settings Form -->
+          <div class="backtest-form">
+            <div class="form-group">
+              <label>対象銘柄</label>
+              <select id="bt-symbol" class="form-select">
+                <option value="ALL" selected>🌟 全5銘柄一括（ポートフォリオ合算）</option>
+                <option value="EUR/USD">EUR/USD (ユーロ/米ドル)</option>
+                <option value="GBP/USD">GBP/USD (ポンド/米ドル)</option>
+                <option value="USD/CAD">USD/CAD (米ドル/カナダドル)</option>
+                <option value="NZD/USD">NZD/USD (NZドル/米ドル)</option>
+                <option value="AUD/JPY">AUD/JPY (豪ドル/円)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>検証期間 (ローソク足数)</label>
+              <select id="bt-lookback" class="form-select">
+                <option value="700" selected>直近700本 (約2ヶ月・推奨)</option>
+                <option value="400">直近400本 (約1ヶ月)</option>
+                <option value="250">直近250本 (約2週間)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>時間足</label>
+              <select id="bt-timeframe" class="form-select">
+                <option value="15m">15分足 (短期スイング)</option>
+                <option value="1h" selected>1時間足 (標準スイング)</option>
+                <option value="4h">4時間足 (ゆったりスイング)</option>
+                <option value="1d">日足 (長期)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>1回あたりの許容リスク</label>
+              <select id="bt-risk" class="form-select">
+                <option value="1.0">1.0% (超安全: 1,000円)</option>
+                <option value="1.5" selected>1.5% (推奨標準: 1,500円)</option>
+                <option value="2.0">2.0% (積極: 2,000円)</option>
+              </select>
+            </div>
+            <button class="btn btn-primary full-width" id="btn-run-backtest">
+              <i class="fa-solid fa-bolt"></i> バックテストを実行
+            </button>
+          </div>
+
+          <!-- Backtest Results Display -->
+          <div class="backtest-results" id="bt-results-box" style="display: none;">
+            <div class="results-grid">
+              <div class="res-item">
+                <span class="res-label">最終資産 (初期10万円)</span>
+                <span class="res-val font-mono" id="bt-final-balance">¥0</span>
+              </div>
+              <div class="res-item">
+                <span class="res-label">純損益 (ROI)</span>
+                <span class="res-val font-mono" id="bt-net-pnl">+¥0 (0.0%)</span>
+              </div>
+              <div class="res-item">
+                <span class="res-label">総トレード数</span>
+                <span class="res-val font-mono" id="bt-total-trades">0 回</span>
+              </div>
+              <div class="res-item">
+                <span class="res-label">勝率</span>
+                <span class="res-val font-mono" id="bt-win-rate">0.0%</span>
+              </div>
+              <div class="res-item">
+                <span class="res-label">プロフィットファクター</span>
+                <span class="res-val font-mono" id="bt-pf">0.00</span>
+              </div>
+              <div class="res-item">
+                <span class="res-label">最大ドローダウン</span>
+                <span class="res-val font-mono text-danger" id="bt-max-dd">0.0%</span>
+              </div>
+            </div>
+
+            <!-- Per-pair breakdown (shown when ALL is tested) -->
+            <div id="bt-breakdown-box" style="margin-top: 1rem; display: none;">
+              <h5 style="margin-bottom: 0.5rem;"><i class="fa-solid fa-list-check"></i> 通貨ペア別 内訳</h5>
+              <div class="table-wrap-compact">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>銘柄</th>
+                      <th>損益</th>
+                      <th>勝敗 (勝率)</th>
+                      <th>PF</th>
+                    </tr>
+                  </thead>
+                  <tbody id="bt-breakdown-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Recent Backtest Trades -->
+            <div class="bt-recent-trades" style="margin-top: 1rem;">
+              <h5>シミュレーション取引例</h5>
+              <div class="table-wrap-compact">
+                <table class="data-table" id="bt-trades-table">
+                  <thead>
+                    <tr>
+                      <th>区分</th>
+                      <th>エントリー</th>
+                      <th>決済</th>
+                      <th>損益</th>
+                      <th>理由</th>
+                    </tr>
+                  </thead>
+                  <tbody id="bt-trades-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Notification Settings Modal Dialog -->
+  <div class="modal-overlay" id="notify-modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title">
+          <i class="fa-solid fa-bell text-warning"></i>
+          <h3>自動通知設定（LINE / Discord）</h3>
+        </div>
+        <button class="btn-close-modal" id="btn-close-notify-modal">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <p class="text-secondary text-sm" style="margin-bottom: 1.25rem;">
+          相場を常時監視し、低リスク売買シグナルが発生した時や利確/損切り時にスマートフォンへ通知を送信します。
+        </p>
+
+        <!-- Master Switch -->
+        <div class="setting-toggle-row">
+          <div>
+            <strong>自動通知を有効にする</strong>
+            <div class="text-muted text-xs">バックグラウンドで全5通貨ペアを定期監視します</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="cfg-notify-enabled">
+            <span class="slider round"></span>
+          </label>
+        </div>
+
+        <!-- Channel Select (LINE Bot vs Discord vs LINE Notify) -->
+        <div class="form-group" style="margin-top: 1rem;">
+          <label>通知先サービス</label>
+          <div class="channel-selector-grid">
+            <label class="channel-card active" data-channel="line_bot">
+              <input type="radio" name="notify_channel" value="line_bot" checked hidden>
+              <i class="fa-brands fa-line" style="color: #06c755; font-size: 1.5rem;"></i>
+              <div>
+                <strong>LINE 公式アカウント</strong>
+                <span class="text-xs text-muted">推奨・Messaging API</span>
+              </div>
+            </label>
+            <label class="channel-card" data-channel="discord">
+              <input type="radio" name="notify_channel" value="discord" hidden>
+              <i class="fa-brands fa-discord" style="color: #5865f2; font-size: 1.5rem;"></i>
+              <div>
+                <strong>Discord Webhook</strong>
+                <span class="text-xs text-muted">URL貼るだけで即完了</span>
+              </div>
+            </label>
+            <label class="channel-card" data-channel="line_notify">
+              <input type="radio" name="notify_channel" value="line_notify" hidden>
+              <i class="fa-solid fa-comment-dots" style="color: #38bdf8; font-size: 1.5rem;"></i>
+              <div>
+                <strong>LINE Notify (従来)</strong>
+                <span class="text-xs text-muted">既存トークン用</span>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <!-- LINE Messaging API Config Inputs -->
+        <div class="channel-settings-box" id="settings-line-bot">
+          <div class="form-group">
+            <label>Channel Access Token（長期アクセストークン）</label>
+            <input type="password" id="cfg-line-token" class="form-input" placeholder="LINE Developers管理画面で発行したトークン">
+          </div>
+          <div class="form-group">
+            <label>Your User ID（あなたのLINEユーザーID）</label>
+            <input type="text" id="cfg-line-uid" class="form-input" placeholder="Uxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx">
+          </div>
+          <div class="guide-accordion">
+            <details>
+              <summary><i class="fa-solid fa-circle-question"></i> LINE公式アカウントのトークン取得手順（3分・無料）</summary>
+              <ol class="text-xs text-secondary guide-steps">
+                <li><a href="https://developers.line.biz/" target="_blank" style="color: var(--accent-cyan);">LINE Developers</a> にLINEアカウントでログイン</li>
+                <li>プロバイダーを作成 ➜ 「Messaging API」チャネルを新規作成</li>
+                <li>「Messaging API設定」タブで「チャネルアクセストークン（長期）」を発行して上記に貼り付け</li>
+                <li>「チャネル基本設定」タブの一番下にある「あなたのユーザーID（Uから始まる文字列）」を上記に貼り付け</li>
+                <li>LINEアプリで作成した公式アカウントを「友だち追加」して完了！</li>
+              </ol>
+            </details>
+          </div>
+        </div>
+
+        <!-- Discord Webhook Input -->
+        <div class="channel-settings-box" id="settings-discord" style="display: none;">
+          <div class="form-group">
+            <label>Discord Webhook URL</label>
+            <input type="text" id="cfg-discord-url" class="form-input" placeholder="https://discord.com/api/webhooks/...">
+          </div>
+          <p class="text-xs text-muted">Discordのチャンネル設定 ➜ 連携 ➜ ウェブフックを作成 ➜ URLをコピーして貼り付けてください。</p>
+        </div>
+
+        <!-- LINE Notify Token Input -->
+        <div class="channel-settings-box" id="settings-line-notify" style="display: none;">
+          <div class="form-group">
+            <label>LINE Notify アクセストークン</label>
+            <input type="password" id="cfg-line-notify-token" class="form-input" placeholder="LINE Notifyマイページで発行したトークン">
+          </div>
+        </div>
+
+        <!-- Trigger Filter Options -->
+        <div class="trigger-options-grid" style="margin-top: 1rem;">
+          <label class="checkbox-label">
+            <input type="checkbox" id="cfg-trigger-buy" checked>
+            <span>買いシグナル時</span>
+          </label>
+          <label class="checkbox-label">
+            <input type="checkbox" id="cfg-trigger-sell" checked>
+            <span>売りシグナル時</span>
+          </label>
+          <label class="checkbox-label">
+            <input type="checkbox" id="cfg-trigger-close" checked>
+            <span>利確・損切り決済時</span>
+          </label>
+        </div>
+
+        <!-- Confidence & Interval Controls -->
+        <div class="settings-row-2col" style="margin-top: 1rem;">
+          <div class="form-group">
+            <label>最低安全度スコア（フィルター）</label>
+            <select id="cfg-min-conf" class="form-select">
+              <option value="50">50%以上 (標準)</option>
+              <option value="60" selected>60%以上 (推奨・低リスク重視)</option>
+              <option value="70">70%以上 (超厳選・高信頼度のみ)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>自動スキャン間隔</label>
+            <select id="cfg-interval" class="form-select">
+              <option value="3">3分間隔</option>
+              <option value="5" selected>5分間隔 (推奨)</option>
+              <option value="15">15分間隔</option>
+              <option value="30">30分間隔</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn-outline" id="btn-test-notification">
+          <i class="fa-solid fa-paper-plane"></i> テスト送信
+        </button>
+        <button class="btn btn-primary" id="btn-save-notification-cfg">
+          <i class="fa-solid fa-check"></i> 設定を保存
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <!-- Custom JavaScript -->
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
