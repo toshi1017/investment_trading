@@ -154,12 +154,59 @@ class NotificationManager:
         name = sig.get('name', '')
         price = sig.get('current_price', 0)
         reasons = sig.get('reasons', [])
+        is_crypto = (sig.get('asset_type') == 'crypto' or 'USDT' in sym)
+        is_cfd = (sig.get('asset_type') == 'cfd')
 
-        reasons_text = "\n".join([f"・{r}" for r in reasons[:3]])
-
+        reasons_text = "\n".join([f"・{r}" for r in reasons[:4]])
         side_str = "【買い (新規発注)】" if "BUY" in sig.get('action', '') else "【売り (新規発注)】"
 
-        msg = f"""
+        if is_crypto:
+            units_text = plan.get('units_display', f"{plan.get('recommended_units')} Token")
+            msg = f"""
+🪙【暗号資産 低リスク売買シグナル検知】
+━━━━━━━━━━━━━━━
+銘柄: {sym} ({name})
+判定: {action_jp} (安全度: {conf}%)
+現在レート: {price} USDT
+
+▼ 暗号資産 手動発注ガイド（資金10万円モデル）
+・売買区分: {side_str}
+・推奨数量: {units_text}
+・損切り(SL): {plan.get('stop_loss', 0)} USDT (-{plan.get('sl_pips', 0)} USDT / 想定損失 -¥{int(plan.get('estimated_loss_jpy', 0)):,})
+・利確(TP): {plan.get('take_profit', 0)} USDT (+{plan.get('tp_pips', 0)} USDT / 想定利益 +¥{int(plan.get('estimated_profit_jpy', 0)):,})
+・リスクリワード: 1 : 1.8
+・必要証拠金目安: ¥{int(plan.get('required_margin_jpy', 0)):,} (レバ {plan.get('leverage', 2)}倍)
+
+▼ 判定根拠:
+{reasons_text}
+━━━━━━━━━━━━━━━
+※取引所（GMOコイン、Bitbank、Bybit等）で発注できます
+""".strip()
+        elif is_cfd:
+            units_text = plan.get('units_display', f"{plan.get('recommended_units')} {plan.get('unit_name', '枚')}")
+            quote_suffix = " USD"
+            msg = f"""
+📈【CFD 低リスク売買シグナル検知】
+━━━━━━━━━━━━━━━
+銘柄: {sym} ({name})
+判定: {action_jp} (安全度: {conf}%)
+現在レート: {price}{quote_suffix}
+
+▼ CFD 手動発注ガイド（資金10万円モデル）
+・売買区分: {side_str}
+・推奨数量: {units_text}
+・損切り(SL/逆指値): {plan.get('stop_loss', 0)} (-{plan.get('sl_pips', 0)}p / 想定損失 -¥{int(plan.get('estimated_loss_jpy', 0)):,})
+・利確(TP/指値): {plan.get('take_profit', 0)} (+{plan.get('tp_pips', 0)}p / 想定利益 +¥{int(plan.get('estimated_profit_jpy', 0)):,})
+・リスクリワード: {plan.get('risk_reward_ratio', '1 : 1.5')}
+・必要証拠金目安: ¥{int(plan.get('required_margin_jpy', 0)):,} (レバ {plan.get('leverage', 10)}倍)
+
+▼ 判定根拠:
+{reasons_text}
+━━━━━━━━━━━━━━━
+※国内CFD口座（GMOクリック証券、DMM CFD等）で発注できます
+""".strip()
+        else:
+            msg = f"""
 🛡️【FX低リスク売買シグナル検知】
 ━━━━━━━━━━━━━━━
 銘柄: {sym} ({name})
@@ -187,11 +234,22 @@ class NotificationManager:
         """
         pnl = record.get('pnl_jpy', 0)
         pnl_sign = "+" if pnl >= 0 else ""
+        sym = record.get('symbol', '')
+        is_crypto = (record.get('asset_type') == 'crypto' or 'USDT' in sym)
+        is_cfd = (record.get('asset_type') == 'cfd')
+        if is_crypto:
+            header = "🪙【暗号資産 決済通知 (利確/損切り)】"
+        elif is_cfd:
+            header = "📈【CFD 決済通知 (利確/損切り)】"
+        else:
+            header = "🔔【FX決済通知 (利確/損切り)】"
+        units_disp = record.get('lots_display') or (f"{record.get('units')} Token" if is_crypto else f"{record.get('units', 0):,} 通貨")
+
         msg = f"""
-🔔【FX決済通知 (利確/損切り)】
+{header}
 ━━━━━━━━━━━━━━━
-銘柄: {record.get('symbol')} ({record.get('side')})
-数量: {record.get('units', 0):,} 通貨
+銘柄: {sym} ({record.get('side')})
+数量: {units_disp}
 建値: {record.get('entry_price')} ➜ 決済: {record.get('exit_price')}
 損益: {pnl_sign}¥{pnl:,}
 決済理由: {record.get('reason')}

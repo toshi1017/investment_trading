@@ -1518,3 +1518,313 @@ input:checked + .slider:before {
   gap: 0.3rem;
 }
 
+/* ==========================================================================
+   Crypto & Market Mode Switcher Styles
+   ========================================================================== */
+.logo-badge-crypto {
+  font-size: 0.62rem;
+  font-weight: 700;
+  padding: 0.15rem 0.5rem;
+  border-radius: 4px;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.2), rgba(99, 102, 241, 0.2));
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  color: #fbbf24;
+  vertical-align: middle;
+  margin-left: 0.45rem;
+  letter-spacing: 0.05em;
+  display: inline-block;
+}
+
+.market-nav-bar {
+  max-width: 1800px;
+  margin: 0 auto;
+  padding: 0.75rem 1.5rem 0.25rem 1.5rem;
+}
+
+.market-tabs-container {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.market-tab-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  background: rgba(17, 22, 34, 0.9);
+  padding: 0.35rem 0.45rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-subtle);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+}
+
+.market-nav-tab {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.55rem 1.15rem;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  text-align: left;
+}
+
+.market-nav-tab:hover {
+  color: var(--text-main);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.market-nav-tab.active {
+  background: rgba(56, 189, 248, 0.12);
+  border-color: rgba(56, 189, 248, 0.4);
+  color: #fff;
+  box-shadow: 0 0 16px rgba(56, 189, 248, 0.2);
+}
+
+.market-nav-tab[data-market="crypto"].active {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.45);
+  box-shadow: 0 0 18px rgba(245, 158, 11, 0.22);
+}
+
+.market-nav-tab[data-market="all"].active {
+  background: rgba(168, 85, 247, 0.12);
+  border-color: rgba(168, 85, 247, 0.45);
+  box-shadow: 0 0 18px rgba(168, 85, 247, 0.22);
+}
+
+.tab-nav-icon {
+  font-size: 1.25rem;
+}
+
+.tab-nav-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.tab-main-label {
+  font-weight: 700;
+  font-size: 0.88rem;
+  letter-spacing: -0.01em;
+}
+
+.tab-sub-label {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+}
+
+.market-nav-tab.active .tab-sub-label {
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.market-pill-badge {
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-muted);
+  transition: all 0.2s ease;
+}
+
+.market-nav-tab.active .market-pill-badge {
+  background: var(--accent-cyan);
+  color: #08101a;
+}
+
+.market-nav-tab[data-market="crypto"].active .market-pill-badge {
+  background: var(--accent-amber);
+  color: #08101a;
+}
+
+.market-nav-tab[data-market="all"].active .market-pill-badge {
+  background: #a855f7;
+  color: #fff;
+}
+
+/* Grid Column Variants */
+.overview-cards-grid.grid-4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.overview-cards-grid.grid-9 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+@media (max-width: 1200px) {
+  .overview-cards-grid.grid-4 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .overview-cards-grid.grid-9 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .overview-cards-grid.grid-4,
+  .overview-cards-grid.grid-9 {
+    grid-template-columns: 1fr;
+  }
+  .market-tab-group {
+    flex-direction: column;
+    width: 100%;
+  }
+  .market-nav-tab {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+
+/* Crypto Card Highlights */
+.overview-card.asset-crypto.active {
+  border-color: var(--accent-amber);
+  background: rgba(245, 158, 11, 0.08);
+  box-shadow: 0 0 18px rgba(245, 158, 11, 0.25);
+}
+
+.overview-card.asset-crypto.active::before {
+  background: linear-gradient(90deg, #f59e0b, #fbbf24);
+}
+
+.coin-icon-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font-size: 0.78rem;
+  margin-right: 0.35rem;
+  vertical-align: middle;
+}
+.coin-btc { background: rgba(245, 158, 11, 0.2); color: #f59e0b; }
+.coin-eth { background: rgba(99, 102, 241, 0.2); color: #818cf8; }
+.coin-xrp { background: rgba(14, 165, 233, 0.2); color: #38bdf8; }
+.coin-bnb { background: rgba(234, 179, 8, 0.2); color: #eab308; }
+
+.pair-btn.crypto-pair-btn.active {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.25), rgba(234, 179, 8, 0.15));
+  border-color: var(--accent-amber);
+  color: #fde68a;
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.3);
+}
+
+/* Position Filter Chips */
+.pos-filter-chips {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.filter-chip {
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  padding: 0.2rem 0.65rem;
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.filter-chip:hover {
+  color: var(--text-main);
+  border-color: var(--border-focus);
+}
+
+.filter-chip.active {
+  background: rgba(56, 189, 248, 0.15);
+  border-color: var(--accent-cyan);
+  color: #fff;
+  font-weight: 600;
+}
+
+.filter-chip[data-filter="crypto"].active {
+  background: rgba(245, 158, 11, 0.15);
+  border-color: var(--accent-amber);
+  color: #fbbf24;
+}
+
+/* Asset Tag in Table */
+.badge-asset-crypto {
+  background: rgba(245, 158, 11, 0.15);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  color: #fbbf24;
+  font-size: 0.66rem;
+  font-weight: 700;
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.badge-asset-cfd {
+  background: rgba(99, 102, 241, 0.15);
+  border: 1px solid rgba(99, 102, 241, 0.35);
+  color: #a5b4fc;
+  font-size: 0.66rem;
+  font-weight: 700;
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+  display: inline-block;
+  white-space: nowrap;
+}
+
+/* CFD Card Highlights */
+.overview-card.asset-cfd.active {
+  border-color: #6366f1;
+  background: rgba(99, 102, 241, 0.08);
+  box-shadow: 0 0 18px rgba(99, 102, 241, 0.25);
+}
+
+.overview-card.asset-cfd.active::before {
+  background: linear-gradient(90deg, #6366f1, #818cf8);
+}
+
+.pair-btn.cfd-pair-btn.active {
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.25), rgba(79, 70, 229, 0.15));
+  border-color: #6366f1;
+  color: #c7d2fe;
+  box-shadow: 0 0 12px rgba(99, 102, 241, 0.3);
+}
+
+.filter-chip[data-filter="cfd"].active {
+  background: rgba(99, 102, 241, 0.15);
+  border-color: #6366f1;
+  color: #a5b4fc;
+}
+
+.market-nav-tab[data-market="cfd"].active {
+  border-color: #6366f1;
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.12), rgba(15, 23, 42, 0.95));
+  box-shadow: 0 0 20px rgba(99, 102, 241, 0.25), inset 0 1px 0 rgba(99, 102, 241, 0.3);
+}
+
+.market-nav-tab[data-market="cfd"].active .market-pill-badge {
+  background: rgba(99, 102, 241, 0.25);
+  border-color: #6366f1;
+  color: #c7d2fe;
+}
+
+.badge-asset-forex {
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  color: var(--accent-cyan);
+  font-size: 0.66rem;
+  font-weight: 700;
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.text-amber { color: #f59e0b !important; }
+.text-indigo { color: #818cf8 !important; }
+.text-yellow { color: #eab308 !important; }
+
+

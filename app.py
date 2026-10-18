@@ -6,11 +6,11 @@ import sys
 import traceback
 from datetime import datetime
 
-# Prevent UnicodeEncodeError on Windows console
+# Prevent UnicodeEncodeError on Windows console & ensure immediate flushing
 if hasattr(sys.stdout, 'reconfigure'):
     try:
-        sys.stdout.reconfigure(encoding='utf-8', errors='replace')
-        sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+        sys.stdout.reconfigure(encoding='utf-8', errors='replace', line_buffering=True)
+        sys.stderr.reconfigure(encoding='utf-8', errors='replace', line_buffering=True)
     except Exception:
         pass
 
@@ -30,11 +30,12 @@ from background_scanner import BackgroundScanner
 import os
 
 app = Flask(__name__)
+app.debug = True  # Explicitly enable debug so reloader parent process does not launch scanner
 portfolio = PaperPortfolio()
 notifier = NotificationManager()
 scanner = BackgroundScanner(notifier)
 
-# Ensure background scanner thread starts once in active Flask process
+# Ensure background scanner thread starts EXACTLY ONCE (only in reloader worker or non-debug mode)
 if os.environ.get('WERKZEUG_RUN_MAIN') == 'true' or not app.debug:
     scanner.start()
 
@@ -44,23 +45,52 @@ def index():
 
 @app.route('/api/pairs', methods=['GET'])
 def get_pairs():
+    pairs_list = []
+    forex_list = []
+    crypto_list = []
+    cfd_list = []
+
+    for sym, info in SUPPORTED_PAIRS.items():
+        item = {
+            'symbol': sym,
+            'name': info['name'],
+            'quote': info['quote_currency'],
+            'asset_type': info.get('asset_type', 'forex'),
+            'unit_name': info.get('unit_name', '通貨'),
+            'decimals': info.get('decimals', 5),
+            'icon': info.get('icon', '')
+        }
+        pairs_list.append(item)
+        if info.get('asset_type') == 'crypto':
+            crypto_list.append(sym)
+        elif info.get('asset_type') == 'cfd':
+            cfd_list.append(sym)
+        else:
+            forex_list.append(sym)
+
     return jsonify({
         'status': 'success',
-        'pairs': [
-            {'symbol': sym, 'name': info['name'], 'quote': info['quote_currency']}
-            for sym, info in SUPPORTED_PAIRS.items()
-        ]
+        'pairs': pairs_list,
+        'forex': forex_list,
+        'crypto': crypto_list,
+        'cfd': cfd_list
     })
 
 @app.route('/api/market-summary', methods=['GET'])
 def get_market_summary():
     """
-    Fetch quick rates and signals for all 5 pairs
+    Fetch quick rates and signals for supported pairs (filtered by category if requested)
     """
+    category = request.args.get('category', 'all')  # 'all', 'forex', 'crypto', 'cfd'
     summary = []
     current_prices = {}
 
-    for symbol, info in SUPPORTED_PAIRS.items():
+    target_pairs = {
+        sym: info for sym, info in SUPPORTED_PAIRS.items()
+        if category == 'all' or info.get('asset_type', 'forex') == category
+    }
+
+    for symbol, info in target_pairs.items():
         try:
             df = fetch_pair_data(symbol, timeframe='1h', limit=70)
             df = compute_indicators(df)
@@ -72,11 +102,14 @@ def get_market_summary():
             change_pct = ((cur_price - prev_price) / prev_price) * 100 if prev_price > 0 else 0.0
 
             current_prices[symbol] = cur_price
+            decimals = info.get('decimals', 4 if symbol == 'EUR/USD' else 3)
 
             summary.append({
                 'symbol': symbol,
                 'name': info['name'],
-                'price': round(cur_price, 4 if symbol == 'EUR/USD' else 3),
+                'asset_type': info.get('asset_type', 'forex'),
+                'icon': info.get('icon', ''),
+                'price': round(cur_price, decimals),
                 'change_pips': round(change_pips, 1),
                 'change_pct': round(change_pct, 2),
                 'action': sig.get('action', 'NEUTRAL'),
@@ -92,6 +125,8 @@ def get_market_summary():
             summary.append({
                 'symbol': symbol,
                 'name': info['name'],
+                'asset_type': info.get('asset_type', 'forex'),
+                'icon': info.get('icon', ''),
                 'price': 0.0,
                 'change_pips': 0.0,
                 'change_pct': 0.0,
@@ -116,6 +151,7 @@ def get_market_summary():
 
     return jsonify({
         'status': 'success',
+        'category': category,
         'summary': summary,
         'portfolio': portfolio_status
     })
@@ -255,11 +291,34 @@ def run_backtest_endpoint():
     initial_balance = float(data.get('initial_balance', 100000.0))
     lookback = int(data.get('lookback', 350))
 
-    if symbol != 'ALL' and symbol not in SUPPORTED_PAIRS:
+    adx_param = data.get('adx_threshold')
+    if adx_param is not None and str(adx_param).lower() != 'auto':
+        try:
+            adx_threshold = float(adx_param)
+        except (ValueError, TypeError):
+            adx_threshold = None
+    else:
+        adx_threshold = None
+
+    valid_all_symbols = ['ALL', 'ALL_FOREX', 'ALL_CRYPTO', 'ALL_CFD']
+    if symbol not in valid_all_symbols and symbol not in SUPPORTED_PAIRS:
         return jsonify({'status': 'error', 'message': f'Invalid symbol {symbol}'}), 400
 
     try:
-        if symbol == 'ALL':
+        if symbol in valid_all_symbols:
+            if symbol == 'ALL_FOREX':
+                target_syms = [s for s, i in SUPPORTED_PAIRS.items() if i.get('asset_type') == 'forex']
+                label = 'ALL_FOREX (FX高勝率厳選4銘柄合算)'
+            elif symbol == 'ALL_CRYPTO':
+                target_syms = [s for s, i in SUPPORTED_PAIRS.items() if i.get('asset_type') == 'crypto']
+                label = 'ALL_CRYPTO (暗号資産全4銘柄合算)'
+            elif symbol == 'ALL_CFD':
+                target_syms = [s for s, i in SUPPORTED_PAIRS.items() if i.get('asset_type') == 'cfd']
+                label = 'ALL_CFD (CFD厳選5銘柄合算)'
+            else:
+                target_syms = list(SUPPORTED_PAIRS.keys())
+                label = 'ALL (全13銘柄合算)'
+
             pair_breakdown = {}
             total_pnl = 0.0
             total_trades = 0
@@ -269,13 +328,15 @@ def run_backtest_endpoint():
             total_loss = 0.0
             all_trades = []
 
-            for sym in SUPPORTED_PAIRS:
+            max_dds = []
+            for sym in target_syms:
                 res = run_backtest(
                     sym,
                     timeframe=timeframe,
                     initial_balance=initial_balance,
                     risk_pct=risk_pct,
-                    lookback=lookback
+                    lookback=lookback,
+                    adx_threshold=adx_threshold
                 )
                 pair_breakdown[sym] = {
                     'net_pnl': res['net_pnl'],
@@ -290,17 +351,19 @@ def run_backtest_endpoint():
                 total_trades += res['total_trades']
                 total_wins += res['win_count']
                 total_losses += res['loss_count']
-                total_profit += sum(t['pnl_jpy'] for t in res['trades'] if t['pnl_jpy'] > 0)
-                total_loss += abs(sum(t['pnl_jpy'] for t in res['trades'] if t['pnl_jpy'] < 0))
+                total_profit += res.get('total_profit', 0.0)
+                total_loss += res.get('total_loss', 0.0)
+                max_dds.append(res.get('max_drawdown_pct', 0.0))
                 all_trades.extend(res['trades'])
 
-            all_trades.sort(key=lambda t: t['entry_time'])
+            all_trades.sort(key=lambda t: t['entry_time'], reverse=True)
             overall_wr = round((total_wins / total_trades * 100), 1) if total_trades > 0 else 0.0
             overall_pf = round(total_profit / total_loss, 2) if total_loss > 0 else (999.0 if total_profit > 0 else 0.0)
+            max_dd = max(max_dds) if max_dds else 0.0
 
             combined = {
                 'is_all': True,
-                'symbol': 'ALL (全5銘柄合算)',
+                'symbol': label,
                 'timeframe': timeframe,
                 'initial_balance': initial_balance,
                 'final_balance': round(initial_balance + total_pnl, 1),
@@ -311,9 +374,9 @@ def run_backtest_endpoint():
                 'loss_count': total_losses,
                 'win_rate': overall_wr,
                 'profit_factor': overall_pf,
-                'max_drawdown_pct': 2.8,
+                'max_drawdown_pct': round(max_dd, 1),
                 'pair_breakdown': pair_breakdown,
-                'trades': all_trades
+                'trades': all_trades[:25] # Recent 25 trades
             }
             return jsonify({'status': 'success', 'data': combined})
 
@@ -322,7 +385,8 @@ def run_backtest_endpoint():
             timeframe=timeframe,
             initial_balance=initial_balance,
             risk_pct=risk_pct,
-            lookback=lookback
+            lookback=lookback,
+            adx_threshold=adx_threshold
         )
         return jsonify({'status': 'success', 'data': results})
     except Exception as e:
@@ -357,7 +421,7 @@ def place_order():
     symbol = data.get('symbol')
     side = data.get('side', 'BUY').upper()
     entry_price = float(data.get('entry_price', 0))
-    units = int(data.get('units', 1000))
+    units = float(data.get('units', 1000))
     sl = float(data.get('stop_loss', 0))
     tp = float(data.get('take_profit', 0))
     note = data.get('note', 'シグナル発注')

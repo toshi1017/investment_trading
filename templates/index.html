@@ -24,10 +24,10 @@
   <header class="navbar">
     <div class="nav-brand">
       <div class="logo-icon">
-        <i class="fa-solid fa-chart-line"></i>
+        <i class="fa-solid fa-shield-halved"></i>
       </div>
       <div>
-        <h1 class="logo-title">FX SMART SHIELD</h1>
+        <h1 class="logo-title">SMART SHIELD <span class="logo-badge-crypto">FX, CRYPTO & CFD</span></h1>
         <span class="logo-subtitle">低リスク取引支援＆シミュレーション（初期資金10万円モデル）</span>
       </div>
     </div>
@@ -47,17 +47,68 @@
     </div>
   </header>
 
-  <!-- Multi-Pair Status Overview Board (All 5 Pairs at a glance) -->
+  <!-- Market Category Navigation Bar (All vs Forex vs Crypto vs CFD) -->
+  <nav class="market-nav-bar">
+    <div class="market-tabs-container">
+      <div class="market-tab-group" id="market-tabs">
+        <button class="market-nav-tab active" data-market="all" id="tab-nav-all">
+          <i class="fa-solid fa-layer-group tab-nav-icon text-cyan"></i>
+          <div class="tab-nav-text">
+            <span class="tab-main-label">全市場マルチ表示</span>
+            <span class="tab-sub-label">FX・暗号資産・CFD 13銘柄一括モニター</span>
+          </div>
+          <span class="market-pill-badge all-badge">全市場</span>
+        </button>
+
+        <button class="market-nav-tab" data-market="forex" id="tab-nav-forex">
+          <i class="fa-solid fa-globe tab-nav-icon"></i>
+          <div class="tab-nav-text">
+            <span class="tab-main-label">FX 取引 (為替)</span>
+            <span class="tab-sub-label">高勝率厳選ペア・国内25倍基準</span>
+          </div>
+          <span class="market-pill-badge">FX</span>
+        </button>
+
+        <button class="market-nav-tab" data-market="crypto" id="tab-nav-crypto">
+          <i class="fa-brands fa-bitcoin tab-nav-icon text-amber"></i>
+          <div class="tab-nav-text">
+            <span class="tab-main-label">暗号資産 (Crypto)</span>
+            <span class="tab-sub-label">BTC・ETH・XRP・BNB (USDT)</span>
+          </div>
+          <span class="market-pill-badge crypto-badge">暗号資産</span>
+        </button>
+
+        <button class="market-nav-tab" data-market="cfd" id="tab-nav-cfd">
+          <i class="fa-solid fa-gem tab-nav-icon text-emerald"></i>
+          <div class="tab-nav-text">
+            <span class="tab-main-label">CFD (商品・指数)</span>
+            <span class="tab-sub-label">SILVER・COPPER・US500・GOLD・US100</span>
+          </div>
+          <span class="market-pill-badge cfd-badge">CFD</span>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Multi-Pair Status Overview Board -->
   <section class="overview-board-container">
     <div class="overview-board-header">
       <div class="overview-title">
-        <i class="fa-solid fa-layer-group text-cyan"></i>
-        <span>全銘柄リアルタイム・ステータス一括モニター（1時間足・低リスク判定）</span>
+        <i class="fa-solid fa-layer-group text-cyan" id="overview-icon"></i>
+        <span id="overview-board-title-text">全市場マルチ表示（FX・暗号資産・CFD 13銘柄一括モニター）</span>
       </div>
       <span class="overview-hint"><i class="fa-solid fa-arrow-pointer"></i> カードをクリックしてチャートを即座に切替</span>
     </div>
-    <div class="overview-cards-grid" id="all-pairs-board">
-      <!-- 5 Pairs Status Cards will be populated by JS -->
+    <div class="overview-cards-grid grid-13" id="all-pairs-board">
+      <!-- Status Cards will be populated by JS -->
+      <div class="overview-card skeleton-card"></div>
+      <div class="overview-card skeleton-card"></div>
+      <div class="overview-card skeleton-card"></div>
+      <div class="overview-card skeleton-card"></div>
+      <div class="overview-card skeleton-card"></div>
+      <div class="overview-card skeleton-card"></div>
+      <div class="overview-card skeleton-card"></div>
+      <div class="overview-card skeleton-card"></div>
       <div class="overview-card skeleton-card"></div>
       <div class="overview-card skeleton-card"></div>
       <div class="overview-card skeleton-card"></div>
@@ -74,11 +125,21 @@
       <!-- Chart Controls Header -->
       <div class="chart-header">
         <div class="pair-selector-group" id="pair-selector">
-          <button class="pair-btn active" data-symbol="EUR/USD">EUR/USD</button>
-          <button class="pair-btn" data-symbol="GBP/USD">GBP/USD</button>
-          <button class="pair-btn" data-symbol="USD/CAD">USD/CAD</button>
-          <button class="pair-btn" data-symbol="NZD/USD">NZD/USD</button>
-          <button class="pair-btn" data-symbol="AUD/JPY">AUD/JPY</button>
+          <!-- Forex Pairs (高勝率厳選3銘柄) -->
+          <button class="pair-btn active" data-symbol="EUR/USD" data-asset="forex">EUR/USD</button>
+          <button class="pair-btn" data-symbol="GBP/USD" data-asset="forex">GBP/USD</button>
+          <button class="pair-btn" data-symbol="AUD/JPY" data-asset="forex">AUD/JPY</button>
+          <!-- Crypto Pairs -->
+          <button class="pair-btn crypto-pair-btn" data-symbol="BTC/USDT" data-asset="crypto"><i class="fa-brands fa-bitcoin"></i> BTC/USDT</button>
+          <button class="pair-btn crypto-pair-btn" data-symbol="ETH/USDT" data-asset="crypto"><i class="fa-brands fa-ethereum"></i> ETH/USDT</button>
+          <button class="pair-btn crypto-pair-btn" data-symbol="XRP/USDT" data-asset="crypto"><i class="fa-solid fa-xmark"></i> XRP/USDT</button>
+          <button class="pair-btn crypto-pair-btn" data-symbol="BNB/USDT" data-asset="crypto"><i class="fa-solid fa-coins"></i> BNB/USDT</button>
+          <!-- CFD Pairs (全期間黒字 厳選5銘柄) -->
+          <button class="pair-btn cfd-pair-btn" data-symbol="SILVER" data-asset="cfd"><i class="fa-solid fa-gem"></i> SILVER</button>
+          <button class="pair-btn cfd-pair-btn" data-symbol="COPPER" data-asset="cfd"><i class="fa-solid fa-cube"></i> COPPER</button>
+          <button class="pair-btn cfd-pair-btn" data-symbol="US500" data-asset="cfd"><i class="fa-solid fa-arrow-trend-up"></i> US500</button>
+          <button class="pair-btn cfd-pair-btn" data-symbol="GOLD" data-asset="cfd"><i class="fa-solid fa-coins"></i> GOLD</button>
+          <button class="pair-btn cfd-pair-btn" data-symbol="US100" data-asset="cfd"><i class="fa-solid fa-chart-line"></i> US100</button>
         </div>
 
         <div class="chart-options">
@@ -209,189 +270,219 @@
             <div class="reason-item skeleton"></div>
           </div>
 
-          <!-- Domestic FX Manual Order Guide Box -->
-          <div class="order-guide-box">
-            <div class="guide-box-header">
-              <span class="guide-title">
-                <i class="fa-solid fa-pen-to-square"></i> 国内FX 手動発注ガイド（推奨値）
-              </span>
-              <span class="guide-note">資金10万円・許容損失1.5%・レバレッジ25倍計算</span>
-            </div>
+            <!-- Manual Order Guide Box -->
+            <div class="order-guide-box">
+              <div class="guide-box-header">
+                <span class="guide-title" id="guide-box-title">
+                  <i class="fa-solid fa-pen-to-square"></i> 国内FX 手動発注ガイド（推奨値）
+                </span>
+                <span class="guide-note" id="guide-box-subtitle">資金10万円・許容損失1.5%・レバレッジ25倍計算</span>
+              </div>
 
-            <div class="guide-grid">
-              <div class="guide-col">
-                <span class="guide-label">売買区分</span>
-                <span class="guide-val font-mono highlight-txt" id="guide-action">--</span>
+              <div class="guide-grid">
+                <div class="guide-col">
+                  <span class="guide-label">売買区分</span>
+                  <span class="guide-val font-mono highlight-txt" id="guide-action">--</span>
+                </div>
+                <div class="guide-col">
+                  <span class="guide-label" id="guide-units-label">推奨通貨量 (ロット)</span>
+                  <span class="guide-val font-mono" id="guide-units">-- 通貨 (0.00 Lot)</span>
+                </div>
+                <div class="guide-col">
+                  <span class="guide-label">エントリー目安</span>
+                  <span class="guide-val font-mono" id="guide-entry">--</span>
+                </div>
+                <div class="guide-col">
+                  <span class="guide-label">損切り (SL) 目安</span>
+                  <span class="guide-val font-mono text-danger" id="guide-sl">--</span>
+                </div>
+                <div class="guide-col">
+                  <span class="guide-label">利確 (TP) 目安</span>
+                  <span class="guide-val font-mono text-success" id="guide-tp">--</span>
+                </div>
+                <div class="guide-col">
+                  <span class="guide-label">リスクリワード比</span>
+                  <span class="guide-val font-mono" id="guide-rr">1 : 1.5</span>
+                </div>
+                <div class="guide-col">
+                  <span class="guide-label">想定損失額 (最大)</span>
+                  <span class="guide-val font-mono text-danger" id="guide-loss">-¥1,500</span>
+                </div>
+                <div class="guide-col">
+                  <span class="guide-label">想定利益額 (目標)</span>
+                  <span class="guide-val font-mono text-success" id="guide-profit">+¥2,700</span>
+                </div>
+                <div class="guide-col full-width">
+                  <span class="guide-label" id="guide-margin-label">必要証拠金目安 (余力使用率)</span>
+                  <span class="guide-val font-mono" id="guide-margin">¥0 (0.0%)</span>
+                </div>
               </div>
-              <div class="guide-col">
-                <span class="guide-label">推奨通貨量 (ロット)</span>
-                <span class="guide-val font-mono" id="guide-units">-- 通貨 (0.00 Lot)</span>
-              </div>
-              <div class="guide-col">
-                <span class="guide-label">エントリー目安</span>
-                <span class="guide-val font-mono" id="guide-entry">--</span>
-              </div>
-              <div class="guide-col">
-                <span class="guide-label">損切り (SL) 目安</span>
-                <span class="guide-val font-mono text-danger" id="guide-sl">--</span>
-              </div>
-              <div class="guide-col">
-                <span class="guide-label">利確 (TP) 目安</span>
-                <span class="guide-val font-mono text-success" id="guide-tp">--</span>
-              </div>
-              <div class="guide-col">
-                <span class="guide-label">リスクリワード比</span>
-                <span class="guide-val font-mono" id="guide-rr">1 : 1.8</span>
-              </div>
-              <div class="guide-col">
-                <span class="guide-label">想定損失額 (最大)</span>
-                <span class="guide-val font-mono text-danger" id="guide-loss">-¥1,500</span>
-              </div>
-              <div class="guide-col">
-                <span class="guide-label">想定利益額 (目標)</span>
-                <span class="guide-val font-mono text-success" id="guide-profit">+¥2,700</span>
-              </div>
-              <div class="guide-col full-width">
-                <span class="guide-label">必要証拠金目安 (余力使用率)</span>
-                <span class="guide-val font-mono" id="guide-margin">¥0 (0.0%)</span>
+
+              <!-- Action Buttons -->
+              <div class="guide-actions">
+                <button class="btn btn-outline" id="btn-copy-order" title="取引ツール画面へ入力用テキストをコピー">
+                  <i class="fa-regular fa-copy"></i> <span id="btn-copy-label">発注情報をコピー</span>
+                </button>
+                <button class="btn btn-primary" id="btn-paper-quick-order">
+                  <i class="fa-solid fa-play"></i> この条件で仮想発注（デモ）
+                </button>
               </div>
             </div>
+          </div>
 
-            <!-- Action Buttons -->
-            <div class="guide-actions">
-              <button class="btn btn-outline" id="btn-copy-order" title="国内FX画面へ入力用テキストをコピー">
-                <i class="fa-regular fa-copy"></i> 発注情報をコピー
+          <!-- Risk Management Rules Mini Card -->
+          <div class="card mini-rules-card">
+            <h4><i class="fa-solid fa-lightbulb"></i> 初心者向け低リスク運用の鉄則</h4>
+            <ul class="rules-list">
+              <li><strong>1回の最大損失は資金の2%以内（2,000円以内）</strong>に厳格管理</li>
+              <li>RSIが70以上の高値追いや30以下の安値売りは<strong>見送り</strong></li>
+              <li>MACDクロス直後かつEMA200と同方向の<strong>順張り押し目</strong>のみ狙う</li>
+              <li>エントリーと同時に必ず<strong>逆指値（損切り）</strong>を設定</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- TAB 2: Virtual Paper Portfolio -->
+        <div class="tab-content" id="tab-paper">
+          <div class="card portfolio-card">
+            <div class="card-header">
+              <h3><i class="fa-solid fa-coins"></i> 仮想口座ステータス（10万円スタート）</h3>
+              <button class="btn-sm btn-ghost text-danger" id="btn-reset-account" title="初期資金10万円にリセット">
+                <i class="fa-solid fa-arrow-rotate-left"></i> リセット
               </button>
-              <button class="btn btn-primary" id="btn-paper-quick-order">
-                <i class="fa-solid fa-play"></i> この条件で仮想発注（デモ）
-              </button>
+            </div>
+
+            <!-- Account Balance Cards -->
+            <div class="balance-summary-grid">
+              <div class="bal-card">
+                <span class="bal-label">口座残高</span>
+                <span class="bal-val font-mono" id="port-balance">¥100,000</span>
+              </div>
+              <div class="bal-card">
+                <span class="bal-label">有効証拠金</span>
+                <span class="bal-val font-mono" id="port-equity">¥100,000</span>
+              </div>
+              <div class="bal-card">
+                <span class="bal-label">評価損益（含み）</span>
+                <span class="bal-val font-mono" id="port-unrealized">¥0</span>
+              </div>
+              <div class="bal-card">
+                <span class="bal-label">証拠金維持率</span>
+                <span class="bal-val font-mono" id="port-margin-level">-- %</span>
+              </div>
+            </div>
+
+            <!-- Open Positions Section -->
+            <div class="section-title-bar">
+              <h4>保有中ポジション (<span id="open-pos-count">0</span>)</h4>
+              <div class="pos-filter-chips" id="pos-filter-chips">
+                <button class="filter-chip active" data-filter="all">すべて</button>
+                <button class="filter-chip" data-filter="forex"><i class="fa-solid fa-globe"></i> FX</button>
+                <button class="filter-chip" data-filter="crypto"><i class="fa-brands fa-bitcoin text-amber"></i> 暗号資産</button>
+                <button class="filter-chip" data-filter="cfd"><i class="fa-solid fa-gem text-emerald"></i> CFD</button>
+              </div>
+            </div>
+            <div class="positions-table-wrap">
+              <table class="data-table" id="positions-table">
+                <thead>
+                  <tr>
+                    <th>種別</th>
+                    <th>銘柄</th>
+                    <th>売買</th>
+                    <th>数量</th>
+                    <th>建値</th>
+                    <th>現在値</th>
+                    <th>含み損益</th>
+                    <th>決済</th>
+                  </tr>
+                </thead>
+                <tbody id="positions-tbody">
+                  <tr>
+                    <td colspan="8" class="text-center text-muted">保有中のポジションはありません</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Trade History Section -->
+            <div class="section-title-bar" style="margin-top: 1.5rem;">
+              <h4>約定・決済履歴</h4>
+              <div class="stats-mini-summary" id="history-stats">
+                <span>勝率: <b class="font-mono" id="hist-winrate">0.0%</b></span>
+                <span>損益: <b class="font-mono" id="hist-total-pnl">¥0</b></span>
+              </div>
+            </div>
+            <div class="history-table-wrap">
+              <table class="data-table" id="history-table">
+                <thead>
+                  <tr>
+                    <th>日時</th>
+                    <th>種別</th>
+                    <th>銘柄</th>
+                    <th>売買</th>
+                    <th>数量</th>
+                    <th>損益 (円)</th>
+                    <th>決済理由</th>
+                  </tr>
+                </thead>
+                <tbody id="history-tbody">
+                  <tr>
+                    <td colspan="7" class="text-center text-muted">履歴はありません</td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
           </div>
         </div>
 
-        <!-- Risk Management Rules Mini Card -->
-        <div class="card mini-rules-card">
-          <h4><i class="fa-solid fa-lightbulb"></i> 初心者向け低リスク運用の鉄則</h4>
-          <ul class="rules-list">
-            <li><strong>1回の最大損失は資金の2%以内（2,000円以内）</strong>に厳格管理</li>
-            <li>RSIが70以上の高値追いや30以下の安値売りは<strong>見送り</strong></li>
-            <li>MACDクロス直後かつEMA200と同方向の<strong>順張り押し目</strong>のみ狙う</li>
-            <li>エントリーと同時に必ず<strong>逆指値（損切り）</strong>を設定</li>
-          </ul>
-        </div>
-      </div>
-
-      <!-- TAB 2: Virtual Paper Portfolio -->
-      <div class="tab-content" id="tab-paper">
-        <div class="card portfolio-card">
-          <div class="card-header">
-            <h3><i class="fa-solid fa-coins"></i> 仮想口座ステータス（10万円スタート）</h3>
-            <button class="btn-sm btn-ghost text-danger" id="btn-reset-account" title="初期資金10万円にリセット">
-              <i class="fa-solid fa-arrow-rotate-left"></i> リセット
-            </button>
-          </div>
-
-          <!-- Account Balance Cards -->
-          <div class="balance-summary-grid">
-            <div class="bal-card">
-              <span class="bal-label">口座残高</span>
-              <span class="bal-val font-mono" id="port-balance">¥100,000</span>
+        <!-- TAB 3: Strategy Backtesting -->
+        <div class="tab-content" id="tab-backtest">
+          <div class="card backtest-card">
+            <div class="card-header">
+              <h3><i class="fa-solid fa-chart-pie"></i> 低リスク戦略 過去検証（バックテスト）</h3>
             </div>
-            <div class="bal-card">
-              <span class="bal-label">有効証拠金</span>
-              <span class="bal-val font-mono" id="port-equity">¥100,000</span>
-            </div>
-            <div class="bal-card">
-              <span class="bal-label">評価損益（含み）</span>
-              <span class="bal-val font-mono" id="port-unrealized">¥0</span>
-            </div>
-            <div class="bal-card">
-              <span class="bal-label">証拠金維持率</span>
-              <span class="bal-val font-mono" id="port-margin-level">-- %</span>
-            </div>
-          </div>
+            <p class="text-muted text-sm" style="margin-bottom: 1rem;">
+              現在の低リスクルール（EMAトレンド × MACDクロス × RSIフィルタ × リスク1.5%）で過去相場を運用した場合のシミュレーションです。
+            </p>
 
-          <!-- Open Positions Section -->
-          <div class="section-title-bar">
-            <h4>保有中ポジション (<span id="open-pos-count">0</span>)</h4>
-          </div>
-          <div class="positions-table-wrap">
-            <table class="data-table" id="positions-table">
-              <thead>
-                <tr>
-                  <th>銘柄</th>
-                  <th>売買</th>
-                  <th>数量</th>
-                  <th>建値</th>
-                  <th>現在値</th>
-                  <th>含み損益</th>
-                  <th>決済</th>
-                </tr>
-              </thead>
-              <tbody id="positions-tbody">
-                <tr>
-                  <td colspan="7" class="text-center text-muted">保有中のポジションはありません</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          <!-- Trade History Section -->
-          <div class="section-title-bar" style="margin-top: 1.5rem;">
-            <h4>約定・決済履歴</h4>
-            <div class="stats-mini-summary" id="history-stats">
-              <span>勝率: <b class="font-mono" id="hist-winrate">0.0%</b></span>
-              <span>損益: <b class="font-mono" id="hist-total-pnl">¥0</b></span>
-            </div>
-          </div>
-          <div class="history-table-wrap">
-            <table class="data-table" id="history-table">
-              <thead>
-                <tr>
-                  <th>日時</th>
-                  <th>銘柄</th>
-                  <th>売買</th>
-                  <th>損益 (円)</th>
-                  <th>決済理由</th>
-                </tr>
-              </thead>
-              <tbody id="history-tbody">
-                <tr>
-                  <td colspan="5" class="text-center text-muted">履歴はありません</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      <!-- TAB 3: Strategy Backtesting -->
-      <div class="tab-content" id="tab-backtest">
-        <div class="card backtest-card">
-          <div class="card-header">
-            <h3><i class="fa-solid fa-chart-pie"></i> 低リスク戦略 過去検証（バックテスト）</h3>
-          </div>
-          <p class="text-muted text-sm" style="margin-bottom: 1rem;">
-            現在の低リスクルール（EMAトレンド × MACDクロス × RSIフィルタ × リスク1.5%）で過去相場を運用した場合のシミュレーションです。
-          </p>
-
-          <!-- Backtest Settings Form -->
-          <div class="backtest-form">
-            <div class="form-group">
-              <label>対象銘柄</label>
-              <select id="bt-symbol" class="form-select">
-                <option value="ALL" selected>🌟 全5銘柄一括（ポートフォリオ合算）</option>
-                <option value="EUR/USD">EUR/USD (ユーロ/米ドル)</option>
-                <option value="GBP/USD">GBP/USD (ポンド/米ドル)</option>
-                <option value="USD/CAD">USD/CAD (米ドル/カナダドル)</option>
-                <option value="NZD/USD">NZD/USD (NZドル/米ドル)</option>
-                <option value="AUD/JPY">AUD/JPY (豪ドル/円)</option>
-              </select>
-            </div>
+            <!-- Backtest Settings Form -->
+            <div class="backtest-form">
+              <div class="form-group">
+                <label>対象銘柄・ポートフォリオ</label>
+                <select id="bt-symbol" class="form-select">
+                  <optgroup label="🌟 ポートフォリオ一括検証">
+                    <option value="ALL_FOREX" selected>🌐 FX高勝率厳選4銘柄一括合算</option>
+                    <option value="ALL_CRYPTO">🪙 暗号資産全4銘柄一括合算</option>
+                    <option value="ALL_CFD">💎 CFD厳選5銘柄一括合算（高PF/高利益）</option>
+                    <option value="ALL">🌟 全13銘柄一括（総合合算）</option>
+                  </optgroup>
+                  <optgroup label="💎 CFD (商品・指数先物) 全期間黒字 厳選5銘柄">
+                    <option value="SILVER">SILVER (銀先物・勝率52% / 2年純利益+4.4万円 / PF 1.92)</option>
+                    <option value="COPPER">COPPER (銅先物・勝率50% / 2年純利益+3.0万円 / PF 1.79)</option>
+                    <option value="GOLD">GOLD (金先物・勝率48% / 2年純利益+3.1万円 / PF 1.65)</option>
+                    <option value="US500">US500 (S&P 500・勝率62% / 年間純利益+1.5万円 / PF 2.88)</option>
+                    <option value="US100">US100 (ナスダック100・勝率71% / 年間純利益+3.2万円 / PF 5.91)</option>
+                  </optgroup>
+                  <optgroup label="🪙 暗号資産 (Crypto)">
+                    <option value="BTC/USDT">BTC/USDT (ビットコイン)</option>
+                    <option value="ETH/USDT">ETH/USDT (イーサリアム)</option>
+                    <option value="XRP/USDT">XRP/USDT (リップル)</option>
+                    <option value="BNB/USDT">BNB/USDT (バイナンスコイン)</option>
+                  </optgroup>
+                  <optgroup label="📈 FX (外国為替) 高勝率厳選3銘柄">
+                    <option value="GBP/USD">GBP/USD (ポンド/米ドル・通算勝率100% 収益1位)</option>
+                    <option value="AUD/JPY">AUD/JPY (豪ドル/円・全期間安定黒字・収益2位)</option>
+                    <option value="EUR/USD">EUR/USD (ユーロ/米ドル・世界最大流動性)</option>
+                  </optgroup>
+                </select>
+              </div>
             <div class="form-group">
               <label>検証期間 (ローソク足数)</label>
               <select id="bt-lookback" class="form-select">
-                <option value="700" selected>直近700本 (約2ヶ月・推奨)</option>
+                <option value="700" selected>直近700本 (約2ヶ月・標準)</option>
+                <option value="2200">直近2,200本 (約6ヶ月・中期相場検証)</option>
+                <option value="4400">直近4,400本 (約12ヶ月・年間サイクル耐性検証)</option>
+                <option value="8800">直近8,800本 (約24ヶ月・2年間長期ストレステスト)</option>
                 <option value="400">直近400本 (約1ヶ月)</option>
                 <option value="250">直近250本 (約2週間)</option>
               </select>
@@ -411,6 +502,14 @@
                 <option value="1.0">1.0% (超安全: 1,000円)</option>
                 <option value="1.5" selected>1.5% (推奨標準: 1,500円)</option>
                 <option value="2.0">2.0% (積極: 2,000円)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label><i class="fa-solid fa-filter"></i> トレンドフィルター (ADX閾値 / ダマシ排除)</label>
+              <select id="bt-adx" class="form-select">
+                <option value="auto" selected>各銘柄最適化（自動: 全銘柄の特性に合わせた最適値・推奨）</option>
+                <option value="25">ADX 25（強トレンド厳選・ダマシ徹底排除）</option>
+                <option value="20">ADX 20（標準トレンド）</option>
               </select>
             </div>
             <button class="btn btn-primary full-width" id="btn-run-backtest">

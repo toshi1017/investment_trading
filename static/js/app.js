@@ -6,9 +6,12 @@
 
 // Application State
 const state = {
+  currentMarket: 'all', // 'all', 'forex', 'crypto'
   currentSymbol: 'EUR/USD',
   currentTimeframe: '1h',
   riskPct: 1.5,
+  posFilter: 'all', // 'all', 'forex', 'crypto'
+  cachedPortfolio: null,
   showEMA: true,
   showBB: true,
   charts: {
@@ -36,6 +39,7 @@ const state = {
 document.addEventListener('DOMContentLoaded', () => {
   initCharts();
   setupEventListeners();
+  switchMarket('all', true, true);
   loadInitialData();
 
   // Auto-refresh every 30 seconds
@@ -225,10 +229,27 @@ function initCharts() {
 // Event Listeners
 // ==========================================================================
 function setupEventListeners() {
+  // Market Category Tabs (FX vs Crypto vs All)
+  document.querySelectorAll('#market-tabs .market-nav-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      switchMarket(tab.dataset.market);
+    });
+  });
+
   // Pair Selector buttons
   document.querySelectorAll('#pair-selector .pair-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       selectPair(btn.dataset.symbol);
+    });
+  });
+
+  // Position Filter Chips (All vs Forex vs Crypto)
+  document.querySelectorAll('#pos-filter-chips .filter-chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      document.querySelectorAll('#pos-filter-chips .filter-chip').forEach(c => c.classList.remove('active'));
+      chip.classList.add('active');
+      state.posFilter = chip.dataset.filter;
+      renderFilteredPositions();
     });
   });
 
@@ -291,6 +312,79 @@ function setupEventListeners() {
   setupNotificationModal();
 }
 
+// Helper to identify asset class
+function getAssetType(symbol) {
+  if (['BTC/USDT', 'ETH/USDT', 'XRP/USDT', 'BNB/USDT'].includes(symbol) || symbol.includes('USDT')) {
+    return 'crypto';
+  }
+  if (['SILVER', 'COPPER', 'US500', 'GOLD', 'US100'].includes(symbol)) {
+    return 'cfd';
+  }
+  return 'forex';
+}
+
+// Switch Market Mode (forex / crypto / cfd / all)
+function switchMarket(market, force = false, skipFetch = false) {
+  if (!force && state.currentMarket === market) return;
+  state.currentMarket = market;
+
+  // 1. Update Market Tabs active state
+  document.querySelectorAll('#market-tabs .market-nav-tab').forEach(t => {
+    t.classList.toggle('active', t.dataset.market === market);
+  });
+
+  // 2. Update Overview Board title and icons
+  const titleEl = document.getElementById('overview-board-title-text');
+  const iconEl = document.getElementById('overview-icon');
+  const boardGrid = document.getElementById('all-pairs-board');
+
+  boardGrid.className = 'overview-cards-grid';
+
+  if (market === 'crypto') {
+    if (titleEl) titleEl.textContent = '暗号資産 (Crypto) リアルタイム・ステータス一括モニター（1時間足・低リスク判定）';
+    if (iconEl) iconEl.className = 'fa-brands fa-bitcoin text-amber';
+    boardGrid.classList.add('grid-4');
+  } else if (market === 'cfd') {
+    if (titleEl) titleEl.textContent = 'CFD (商品・指数先物) リアルタイム・ステータス一括モニター（1時間足・低リスク判定）';
+    if (iconEl) iconEl.className = 'fa-solid fa-gem text-emerald';
+    boardGrid.classList.add('grid-5');
+  } else if (market === 'all') {
+    if (titleEl) titleEl.textContent = '全市場マルチ表示（FX・暗号資産・CFD 13銘柄一括モニター）';
+    if (iconEl) iconEl.className = 'fa-solid fa-layer-group text-cyan';
+    boardGrid.classList.add('grid-13');
+  } else {
+    if (titleEl) titleEl.textContent = 'FX全銘柄リアルタイム・ステータス一括モニター（1時間足・低リスク判定）';
+    if (iconEl) iconEl.className = 'fa-solid fa-globe text-cyan';
+    boardGrid.classList.add('grid-4');
+  }
+
+  // 3. Update Pair Selector buttons visibility
+  document.querySelectorAll('#pair-selector .pair-btn').forEach(btn => {
+    const asset = btn.dataset.asset;
+    if (market === 'all') {
+      btn.style.display = 'inline-flex';
+    } else {
+      btn.style.display = (asset === market) ? 'inline-flex' : 'none';
+    }
+  });
+
+  // 4. Ensure currentSymbol matches the market
+  const currentAsset = getAssetType(state.currentSymbol);
+  if (market === 'crypto' && currentAsset !== 'crypto') {
+    selectPair('BTC/USDT');
+  } else if (market === 'cfd' && currentAsset !== 'cfd') {
+    selectPair('SILVER');
+  } else if (market === 'forex' && currentAsset !== 'forex') {
+    selectPair('EUR/USD');
+  }
+
+  // 5. Refresh market summary
+  if (!skipFetch) {
+    fetchMarketSummary();
+  }
+}
+window.switchMarket = switchMarket;
+
 // ==========================================================================
 // Data Fetching & Rendering
 // ==========================================================================
@@ -342,6 +436,14 @@ async function loadPairData() {
 // Global Pair Selection Handler
 function selectPair(symbol) {
   if (state.currentSymbol === symbol) return;
+
+  const targetAsset = getAssetType(symbol);
+  if (state.currentMarket !== 'all' && state.currentMarket !== targetAsset) {
+    state.currentSymbol = symbol;
+    switchMarket(targetAsset);
+    return;
+  }
+
   state.currentSymbol = symbol;
 
   // 1. Update pair selector buttons
@@ -369,10 +471,29 @@ function selectPair(symbol) {
 }
 window.selectPair = selectPair;
 
+// Helper to get crypto icon
+function getCryptoIconHtml(symbol) {
+  if (symbol.startsWith('BTC')) return '<span class="coin-icon-badge coin-btc"><i class="fa-brands fa-bitcoin"></i></span>';
+  if (symbol.startsWith('ETH')) return '<span class="coin-icon-badge coin-eth"><i class="fa-brands fa-ethereum"></i></span>';
+  if (symbol.startsWith('XRP')) return '<span class="coin-icon-badge coin-xrp"><i class="fa-solid fa-xmark"></i></span>';
+  if (symbol.startsWith('BNB')) return '<span class="coin-icon-badge coin-bnb"><i class="fa-solid fa-coins"></i></span>';
+  return '';
+}
+
+// Helper to get CFD icon
+function getCfdIconHtml(symbol) {
+  if (symbol === 'SILVER') return '<span class="coin-icon-badge coin-silver" style="background: rgba(148, 163, 184, 0.2); color: #cbd5e1;"><i class="fa-solid fa-gem"></i></span>';
+  if (symbol === 'COPPER') return '<span class="coin-icon-badge coin-copper" style="background: rgba(180, 83, 9, 0.2); color: #f59e0b;"><i class="fa-solid fa-cube"></i></span>';
+  if (symbol === 'GOLD') return '<span class="coin-icon-badge coin-gold" style="background: rgba(234, 179, 8, 0.2); color: #facc15;"><i class="fa-solid fa-coins"></i></span>';
+  if (symbol === 'US100') return '<span class="coin-icon-badge coin-us100" style="background: rgba(56, 189, 248, 0.2); color: #38bdf8;"><i class="fa-solid fa-chart-line"></i></span>';
+  if (symbol === 'US500') return '<span class="coin-icon-badge coin-us500" style="background: rgba(16, 185, 129, 0.2); color: #34d399;"><i class="fa-solid fa-arrow-trend-up"></i></span>';
+  return '<span class="coin-icon-badge"><i class="fa-solid fa-gem text-emerald"></i></span>';
+}
+
 // 1. Fetch Market Summary (Top Ticker, Overview Board & Comparison Table)
 async function fetchMarketSummary() {
   try {
-    const res = await fetch('/api/market-summary');
+    const res = await fetch(`/api/market-summary?category=${state.currentMarket}`);
     const data = await res.json();
     if (data.status !== 'success') return;
 
@@ -389,11 +510,12 @@ async function fetchMarketSummary() {
         
         const chgClass = item.change_pips >= 0 ? 'up' : 'down';
         const sign = item.change_pips >= 0 ? '+' : '';
+        const unitSuffix = item.asset_type === 'crypto' ? ' USDT' : '';
 
         el.innerHTML = `
           <span class="ticker-sym">${item.symbol}</span>
-          <span class="ticker-price font-mono">${item.price}</span>
-          <span class="ticker-chg font-mono ${chgClass}">${sign}${item.change_pips}p (${sign}${item.change_pct}%)</span>
+          <span class="ticker-price font-mono">${item.price}${unitSuffix}</span>
+          <span class="ticker-chg font-mono ${chgClass}">${sign}${item.change_pct}%</span>
         `;
 
         el.addEventListener('click', () => selectPair(item.symbol));
@@ -401,7 +523,7 @@ async function fetchMarketSummary() {
       });
     }
 
-    // Render 2: All Pairs Status Overview Board (Top 5 Cards Deck)
+    // Render 2: All Pairs Status Overview Board Cards
     renderOverviewBoard(summaryList);
 
     // Render 3: All Pairs Status Quick Comparison Table (Right Sidebar)
@@ -418,7 +540,7 @@ async function fetchMarketSummary() {
   }
 }
 
-// Render All 5 Pairs Overview Board Cards
+// Render Overview Board Cards
 function renderOverviewBoard(summaryList) {
   const board = document.getElementById('all-pairs-board');
   if (!board) return;
@@ -427,7 +549,10 @@ function renderOverviewBoard(summaryList) {
   summaryList.forEach(item => {
     const card = document.createElement('div');
     const isActive = (item.symbol === state.currentSymbol);
-    card.className = `overview-card ${isActive ? 'active' : ''}`;
+    const isCrypto = (item.asset_type === 'crypto');
+    const isCfd = (item.asset_type === 'cfd');
+    const assetClass = isCrypto ? 'asset-crypto' : (isCfd ? 'asset-cfd' : 'asset-forex');
+    card.className = `overview-card ${isActive ? 'active' : ''} ${assetClass}`;
     card.dataset.symbol = item.symbol;
 
     const chgClass = item.change_pips >= 0 ? 'text-success' : 'text-danger';
@@ -450,10 +575,22 @@ function renderOverviewBoard(summaryList) {
       iconClass = 'fa-arrow-trend-down';
     }
 
+    const coinIcon = isCrypto ? getCryptoIconHtml(item.symbol) : (isCfd ? getCfdIconHtml(item.symbol) : '');
+    let priceDisplay = item.price;
+    if (isCrypto) {
+      priceDisplay = `${item.price} <small class="text-muted text-xs">USDT</small>`;
+    } else if (isCfd) {
+      priceDisplay = `$${item.price}`;
+    }
+
+    const diffDisplay = (isCrypto || isCfd)
+      ? `(${chgSign}${item.change_pct}%)` 
+      : `${chgSign}${item.change_pips}p (${chgSign}${item.change_pct}%)`;
+
     card.innerHTML = `
       <div class="card-top-row">
         <div class="pair-id">
-          <span class="pair-sym-txt">${item.symbol}</span>
+          <span class="pair-sym-txt">${coinIcon}${item.symbol}</span>
           <span class="pair-jpn-txt">${item.name}</span>
         </div>
         <div class="signal-badge ${badgeClass}" style="padding: 0.2rem 0.55rem; font-size: 0.72rem;">
@@ -463,8 +600,8 @@ function renderOverviewBoard(summaryList) {
       </div>
 
       <div class="card-price-row">
-        <span class="card-price-txt font-mono">${item.price}</span>
-        <span class="card-chg-txt font-mono ${chgClass}">${chgSign}${item.change_pips}p (${chgSign}${item.change_pct}%)</span>
+        <span class="card-price-txt font-mono">${priceDisplay}</span>
+        <span class="card-chg-txt font-mono ${chgClass}">${diffDisplay}</span>
       </div>
 
       <div class="card-bottom-meta">
@@ -494,6 +631,8 @@ function renderOverviewSummaryTable(summaryList) {
   summaryList.forEach(item => {
     const tr = document.createElement('tr');
     const isActive = (item.symbol === state.currentSymbol);
+    const isCrypto = (item.asset_type === 'crypto');
+    const isCfd = (item.asset_type === 'cfd');
     tr.className = isActive ? 'active-row' : '';
     tr.dataset.symbol = item.symbol;
 
@@ -516,9 +655,23 @@ function renderOverviewSummaryTable(summaryList) {
       macdBadgeColor = 'text-danger';
     }
 
+    let assetBadge = '<span class="badge-asset-forex">FX</span>';
+    if (isCrypto) {
+      assetBadge = '<span class="badge-asset-crypto">Crypto</span>';
+    } else if (isCfd) {
+      assetBadge = '<span class="badge-asset-cfd">CFD</span>';
+    }
+
+    const coinIcon = isCrypto ? getCryptoIconHtml(item.symbol) : (isCfd ? getCfdIconHtml(item.symbol) : '');
+
+    let displayPrice = item.price;
+    if (isCfd) {
+      displayPrice = `$${item.price}`;
+    }
+
     tr.innerHTML = `
-      <td><strong>${item.symbol}</strong></td>
-      <td class="font-mono">${item.price}</td>
+      <td>${assetBadge} <strong>${coinIcon}${item.symbol}</strong></td>
+      <td class="font-mono">${displayPrice}</td>
       <td>
         <span class="${badgeClass}" style="font-weight: 700; font-size: 0.76rem;">
           <i class="fa-solid ${icon}"></i> ${item.action_jp}
@@ -564,10 +717,31 @@ async function fetchOHLCVAndIndicators() {
     throw new Error(data.message);
   }
 
-  // Apply dynamic decimal precision based on currency pair
-  const isJpy = state.currentSymbol.endsWith('/JPY');
-  const precision = isJpy ? 3 : 5;
-  const minMove = isJpy ? 0.001 : 0.00001;
+  // Apply dynamic decimal precision based on currency pair & asset type
+  let precision = 5;
+  let minMove = 0.00001;
+  if (state.currentSymbol.endsWith('/JPY')) {
+    precision = 3;
+    minMove = 0.001;
+  } else if (state.currentSymbol === 'COPPER') {
+    precision = 4;
+    minMove = 0.0001;
+  } else if (state.currentSymbol === 'US100') {
+    precision = 1;
+    minMove = 0.1;
+  } else if (['US500', 'GOLD'].includes(state.currentSymbol)) {
+    precision = 2;
+    minMove = 0.01;
+  } else if (state.currentSymbol === 'SILVER') {
+    precision = 3;
+    minMove = 0.001;
+  } else if (['BTC/USDT', 'ETH/USDT'].includes(state.currentSymbol)) {
+    precision = 2;
+    minMove = 0.01;
+  } else if (state.currentSymbol === 'XRP/USDT') {
+    precision = 4;
+    minMove = 0.0001;
+  }
   const fmt = { priceFormat: { type: 'price', precision: precision, minMove: minMove } };
 
   state.charts.candleSeries.applyOptions(fmt);
@@ -654,20 +828,77 @@ async function fetchSignal() {
     reasonsList.innerHTML = '<div class="reason-item"><span>分析中...</span></div>';
   }
 
-  // Update Domestic FX Manual Order Guide
+  // Update Manual Order Guide (adapt for Forex vs Crypto vs CFD)
   const plan = sig.trade_plan;
+  const isCrypto = (sig.asset_type === 'crypto');
+  const isCfd = (sig.asset_type === 'cfd');
+
+  const guideTitleEl = document.getElementById('guide-box-title');
+  const guideSubtitleEl = document.getElementById('guide-box-subtitle');
+  const guideUnitsLabelEl = document.getElementById('guide-units-label');
+  const guideMarginLabelEl = document.getElementById('guide-margin-label');
+  const btnCopyLabelEl = document.getElementById('btn-copy-label');
+
+  if (isCfd) {
+    if (guideTitleEl) guideTitleEl.innerHTML = '<i class="fa-solid fa-gem text-emerald"></i> 国内CFD 手動発注ガイド（推奨値）';
+    if (guideSubtitleEl) guideSubtitleEl.textContent = `資金10万円・許容損失1.5%・レバレッジ${plan.leverage}倍（国内店頭CFD基準）計算`;
+    if (guideUnitsLabelEl) guideUnitsLabelEl.textContent = `推奨注文数量 (${plan.unit_name || '枚'})`;
+    if (guideMarginLabelEl) guideMarginLabelEl.textContent = `必要証拠金目安 (レバ${plan.leverage}倍)`;
+    if (btnCopyLabelEl) btnCopyLabelEl.textContent = '国内CFD 発注メモをコピー';
+  } else if (isCrypto) {
+    if (guideTitleEl) guideTitleEl.innerHTML = '<i class="fa-brands fa-bitcoin text-amber"></i> 暗号資産 手動発注ガイド（取引所対応）';
+    if (guideSubtitleEl) guideSubtitleEl.textContent = `資金10万円・許容損失1.5%・レバレッジ${plan.leverage}倍（現物/レバレッジ）計算`;
+    if (guideUnitsLabelEl) guideUnitsLabelEl.textContent = `推奨注文数量 (${plan.unit_name || 'Token'})`;
+    if (guideMarginLabelEl) guideMarginLabelEl.textContent = `必要証拠金目安 (レバ${plan.leverage}倍)`;
+    if (btnCopyLabelEl) btnCopyLabelEl.textContent = '暗号資産 発注メモをコピー';
+  } else {
+    if (guideTitleEl) guideTitleEl.innerHTML = '<i class="fa-solid fa-pen-to-square"></i> 国内FX 手動発注ガイド（推奨値）';
+    if (guideSubtitleEl) guideSubtitleEl.textContent = '資金10万円・許容損失1.5%・レバレッジ25倍計算';
+    if (guideUnitsLabelEl) guideUnitsLabelEl.textContent = '推奨通貨量 (ロット)';
+    if (guideMarginLabelEl) guideMarginLabelEl.textContent = '必要証拠金目安 (余力使用率)';
+    if (btnCopyLabelEl) btnCopyLabelEl.textContent = '発注情報をコピー';
+  }
+
   if (plan) {
     document.getElementById('guide-action').textContent = sig.action.includes('BUY') ? '買い (LONG)' : (sig.action.includes('SELL') ? '売り (SHORT)' : '待機 (NEUTRAL)');
     document.getElementById('guide-action').className = `guide-val font-mono ${sig.action.includes('BUY') ? 'text-success' : (sig.action.includes('SELL') ? 'text-danger' : 'text-muted')}`;
 
-    document.getElementById('guide-units').textContent = `${plan.recommended_units.toLocaleString()} 通貨 (${plan.recommended_lots} Lot)`;
-    document.getElementById('guide-entry').textContent = plan.entry_price;
-    document.getElementById('guide-sl').textContent = `${plan.stop_loss} (${plan.sl_pips} pips)`;
-    document.getElementById('guide-tp').textContent = `${plan.take_profit} (${plan.tp_pips} pips)`;
+    let defaultUnitStr = `${plan.recommended_units.toLocaleString()} 通貨 (${plan.recommended_lots} Lot)`;
+    if (isCrypto) defaultUnitStr = `${plan.recommended_units} ${plan.unit_name}`;
+    else if (isCfd) defaultUnitStr = `${plan.recommended_units} ${plan.unit_name || '枚'}`;
+
+    document.getElementById('guide-units').textContent = plan.units_display || defaultUnitStr;
+    
+    let entryText = plan.entry_price;
+    if (isCrypto) entryText = `${plan.entry_price} USDT`;
+    else if (isCfd) entryText = `$${plan.entry_price}`;
+    document.getElementById('guide-entry').textContent = entryText;
+
+    let diffUnit = 'pips';
+    if (isCrypto) diffUnit = 'USDT';
+    else if (isCfd) diffUnit = '$';
+
+    document.getElementById('guide-sl').textContent = `${plan.stop_loss} (${plan.sl_pips} ${diffUnit})`;
+    document.getElementById('guide-tp').textContent = `${plan.take_profit} (${plan.tp_pips} ${diffUnit})`;
     document.getElementById('guide-rr').textContent = plan.risk_reward_ratio;
     document.getElementById('guide-loss').textContent = `-¥${plan.estimated_loss_jpy.toLocaleString()}`;
     document.getElementById('guide-profit').textContent = `+¥${plan.estimated_profit_jpy.toLocaleString()}`;
     document.getElementById('guide-margin').textContent = `¥${plan.required_margin_jpy.toLocaleString()} (${plan.margin_usage_pct}%) / 実効レバ ${plan.effective_leverage}倍`;
+  }
+
+  // Update RSI header with 1H and 4H RSI status
+  if (sig.indicators) {
+    const rsi1h = sig.indicators.rsi;
+    const rsi4h = sig.indicators.rsi_4h;
+    const rsiEl = document.getElementById('disp-rsi-val');
+    if (rsiEl) {
+      if (rsi4h !== undefined && rsi4h !== null) {
+        const badgeColor = rsi4h <= 30 ? 'text-danger fw-bold' : (rsi4h >= 70 ? 'text-warning fw-bold' : 'text-success');
+        rsiEl.innerHTML = `RSI: ${Number(rsi1h).toFixed(1)} <span class="text-muted" style="font-size:0.75rem;">(4H: <span class="${badgeColor}">${Number(rsi4h).toFixed(1)}</span>)</span>`;
+      } else {
+        rsiEl.textContent = `RSI: ${Number(rsi1h).toFixed(1)}`;
+      }
+    }
   }
 }
 
@@ -678,6 +909,7 @@ async function fetchPortfolio() {
     const json = await res.json();
     if (json.status !== 'success') return;
     const p = json.data;
+    state.cachedPortfolio = p;
 
     // Account Summary
     document.getElementById('port-balance').textContent = `¥${Math.round(p.balance).toLocaleString()}`;
@@ -691,36 +923,8 @@ async function fetchPortfolio() {
     const lev = p.margin_level_pct > 9000 ? '無制限' : `${p.margin_level_pct.toFixed(1)}%`;
     document.getElementById('port-margin-level').textContent = lev;
 
-    // Open Positions Table
-    document.getElementById('open-pos-count').textContent = p.positions.length;
-    const pBody = document.getElementById('positions-tbody');
-    pBody.innerHTML = '';
-
-    if (p.positions.length === 0) {
-      pBody.innerHTML = '<tr><td colspan="7" class="text-center text-muted">保有中のポジションはありません</td></tr>';
-    } else {
-      p.positions.forEach(pos => {
-        const tr = document.createElement('tr');
-        const pnlClass = pos.unrealized_pnl_jpy >= 0 ? 'text-success' : 'text-danger';
-        const pnlSign = pos.unrealized_pnl_jpy >= 0 ? '+' : '';
-        const sideBadge = pos.side === 'BUY' ? '<span class="text-success">買い</span>' : '<span class="text-danger">売り</span>';
-
-        tr.innerHTML = `
-          <td><strong>${pos.symbol}</strong></td>
-          <td>${sideBadge}</td>
-          <td class="font-mono">${pos.units.toLocaleString()} (${pos.lots} Lot)</td>
-          <td class="font-mono">${pos.entry_price}</td>
-          <td class="font-mono">${pos.current_price}</td>
-          <td class="font-mono ${pnlClass}"><strong>${pnlSign}¥${pos.unrealized_pnl_jpy}</strong> (${pnlSign}${pos.pnl_pct}%)</td>
-          <td>
-            <button class="btn-close-pos" onclick="closePaperPosition('${pos.id}', ${pos.current_price})">
-              決済
-            </button>
-          </td>
-        `;
-        pBody.appendChild(tr);
-      });
-    }
+    // Render Filtered Positions
+    renderFilteredPositions();
 
     // Trade History Table & Stats
     if (p.stats) {
@@ -734,18 +938,28 @@ async function fetchPortfolio() {
     const hBody = document.getElementById('history-tbody');
     hBody.innerHTML = '';
     if (!p.history || p.history.length === 0) {
-      hBody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">履歴はありません</td></tr>';
+      hBody.innerHTML = '<tr><td colspan="7" class="text-center text-muted">履歴はありません</td></tr>';
     } else {
       p.history.slice(0, 10).forEach(h => {
         const tr = document.createElement('tr');
         const pnlClass = h.pnl_jpy >= 0 ? 'text-success' : 'text-danger';
         const pnlSign = h.pnl_jpy >= 0 ? '+' : '';
         const sideBadge = h.side === 'BUY' ? '<span class="text-success">買い</span>' : '<span class="text-danger">売り</span>';
+        const isCrypto = (h.asset_type === 'crypto' || getAssetType(h.symbol) === 'crypto');
+        const isCfd = (h.asset_type === 'cfd' || getAssetType(h.symbol) === 'cfd');
+        let assetBadge = '<span class="badge-asset-forex">FX</span>';
+        if (isCrypto) {
+          assetBadge = '<span class="badge-asset-crypto">Crypto</span>';
+        } else if (isCfd) {
+          assetBadge = '<span class="badge-asset-cfd">CFD</span>';
+        }
 
         tr.innerHTML = `
           <td class="text-muted">${h.exit_time.substring(5, 16)}</td>
+          <td>${assetBadge}</td>
           <td><strong>${h.symbol}</strong></td>
           <td>${sideBadge}</td>
+          <td class="font-mono text-xs">${h.lots_display || h.units}</td>
           <td class="font-mono ${pnlClass}"><strong>${pnlSign}¥${h.pnl_jpy.toLocaleString()}</strong></td>
           <td class="text-muted">${h.reason}</td>
         `;
@@ -758,9 +972,83 @@ async function fetchPortfolio() {
   }
 }
 
-// ==========================================================================
-// User Interactions & Actions
-// ==========================================================================
+// Render Filtered Positions in Paper Portfolio
+function renderFilteredPositions() {
+  if (!state.cachedPortfolio) return;
+  const p = state.cachedPortfolio;
+  const filter = state.posFilter;
+
+  const allPositions = p.positions || [];
+  const forexPositions = allPositions.filter(pos => pos.asset_type === 'forex' || getAssetType(pos.symbol) === 'forex');
+  const cryptoPositions = allPositions.filter(pos => pos.asset_type === 'crypto' || getAssetType(pos.symbol) === 'crypto');
+  const cfdPositions = allPositions.filter(pos => pos.asset_type === 'cfd' || getAssetType(pos.symbol) === 'cfd');
+
+  // Update counts on filter chips
+  const countAll = document.getElementById('filter-count-all');
+  const countForex = document.getElementById('filter-count-forex');
+  const countCrypto = document.getElementById('filter-count-crypto');
+  const countCfd = document.getElementById('filter-count-cfd');
+  if (countAll) countAll.textContent = allPositions.length;
+  if (countForex) countForex.textContent = forexPositions.length;
+  if (countCrypto) countCrypto.textContent = cryptoPositions.length;
+  if (countCfd) countCfd.textContent = cfdPositions.length;
+
+  // Filter positions
+  let filtered = allPositions;
+  if (filter === 'forex') filtered = forexPositions;
+  else if (filter === 'crypto') filtered = cryptoPositions;
+  else if (filter === 'cfd') filtered = cfdPositions;
+
+  // Open Positions Count Badge
+  document.getElementById('open-pos-count').textContent = allPositions.length;
+  const pBody = document.getElementById('positions-tbody');
+  pBody.innerHTML = '';
+
+  if (filtered.length === 0) {
+    let emptyMsg = '保有中のポジションはありません';
+    if (filter === 'crypto') emptyMsg = '暗号資産のポジションはありません';
+    else if (filter === 'cfd') emptyMsg = 'CFDのポジションはありません';
+    else if (filter === 'forex') emptyMsg = 'FXのポジションはありません';
+    pBody.innerHTML = `<tr><td colspan="8" class="text-center text-muted">${emptyMsg}</td></tr>`;
+  } else {
+    filtered.forEach(pos => {
+      const tr = document.createElement('tr');
+      const pnlClass = pos.unrealized_pnl_jpy >= 0 ? 'text-success' : 'text-danger';
+      const pnlSign = pos.unrealized_pnl_jpy >= 0 ? '+' : '';
+      const sideBadge = pos.side === 'BUY' ? '<span class="text-success">買い</span>' : '<span class="text-danger">売り</span>';
+      const isCrypto = (pos.asset_type === 'crypto' || getAssetType(pos.symbol) === 'crypto');
+      const isCfd = (pos.asset_type === 'cfd' || getAssetType(pos.symbol) === 'cfd');
+      let assetBadge = '<span class="badge-asset-forex">FX</span>';
+      if (isCrypto) {
+        assetBadge = '<span class="badge-asset-crypto">Crypto</span>';
+      } else if (isCfd) {
+        assetBadge = '<span class="badge-asset-cfd">CFD</span>';
+      }
+
+      let defaultUnit = `${pos.units.toLocaleString()} (${pos.lots} Lot)`;
+      if (isCrypto) defaultUnit = `${pos.units} Token`;
+      else if (isCfd) defaultUnit = `${pos.units} ${pos.unit_name || '枚'}`;
+
+      const unitText = pos.units_display || defaultUnit;
+
+      tr.innerHTML = `
+        <td>${assetBadge}</td>
+        <td><strong>${pos.symbol}</strong></td>
+        <td>${sideBadge}</td>
+        <td class="font-mono text-xs">${unitText}</td>
+        <td class="font-mono">${pos.entry_price}</td>
+        <td class="font-mono">${pos.current_price}</td>
+        <td class="font-mono ${pnlClass}"><strong>${pnlSign}¥${pos.unrealized_pnl_jpy.toLocaleString()}</strong> (${pnlSign}${pos.pnl_pct}%)</td>
+        <td>
+          <button class="btn-close-pos" onclick="closePaperPosition('${pos.id}', ${pos.current_price})">
+            決済
+          </button>
+        </td>
+      `;
+      pBody.appendChild(tr);
+    });
+  }
+}
 
 // Copy Manual Order Guide to Clipboard
 function copyOrderToClipboard() {
@@ -771,18 +1059,50 @@ function copyOrderToClipboard() {
 
   const sig = state.lastSignalData;
   const p = sig.trade_plan;
-  const text = `【国内FX 手動発注メモ】
+  const isCrypto = (sig.asset_type === 'crypto');
+  const isCfd = (sig.asset_type === 'cfd');
+
+  let text = '';
+  if (isCfd) {
+    const diffUnit = '$';
+    text = `【国内CFD 手動発注メモ】
+銘柄: ${sig.symbol} (${sig.name})
+売買区分: ${sig.action.includes('BUY') ? '買い (LONG / 新規買付)' : (sig.action.includes('SELL') ? '売り (SHORT / 新規売建)' : '様子見')}
+推奨取引数量: ${p.units_display || (p.recommended_units + ' ' + (p.unit_name || '枚'))}
+現在レート/目安: $${p.entry_price}
+損切り (逆指値/SL): ${p.stop_loss} (${p.sl_pips} ${diffUnit} / 想定損失 -¥${p.estimated_loss_jpy.toLocaleString()})
+利確 (指値/TP): ${p.take_profit} (${p.tp_pips} ${diffUnit} / 想定利益 +¥${p.estimated_profit_jpy.toLocaleString()})
+リスクリワード比: ${p.risk_reward_ratio || '1 : 1.8'}
+必要証拠金目安: 約 ¥${p.required_margin_jpy.toLocaleString()} (レバレッジ${p.leverage}倍)
+安全度スコア: ${sig.confidence}%`;
+  } else if (isCrypto) {
+    text = `【暗号資産 (Crypto) 取引所発注メモ】
+銘柄: ${sig.symbol} (${sig.name})
+売買区分: ${sig.action.includes('BUY') ? '買い (LONG / 新規買付)' : (sig.action.includes('SELL') ? '売り (SHORT / 空売り)' : '様子見')}
+注文数量: ${p.units_display || (p.recommended_units + ' ' + (p.unit_name || ''))}
+現在値/エントリー目安: ${p.entry_price} USDT
+損切り (Stop Loss): ${p.stop_loss} USDT (-${p.sl_pips} USDT / 想定損失 約-¥${p.estimated_loss_jpy.toLocaleString()})
+目標利確 (Take Profit): ${p.take_profit} USDT (+${p.tp_pips} USDT / 想定利益 約+¥${p.estimated_profit_jpy.toLocaleString()})
+リスクリワード比: ${p.risk_reward_ratio || '1 : 1.5'}
+必要証拠金目安: 約 ¥${p.required_margin_jpy.toLocaleString()} (レバレッジ${p.leverage}倍計算)
+判定安全度: ${sig.confidence}%`;
+  } else {
+    text = `【国内FX 手動発注メモ】
 銘柄: ${sig.symbol} (${sig.name})
 売買: ${sig.action.includes('BUY') ? '買い (新規成行/指値)' : '売り (新規成行/指値)'}
-数量: ${p.recommended_units} 通貨 (${p.recommended_lots} Lot)
+数量: ${p.recommended_units.toLocaleString()} 通貨 (${p.recommended_lots} Lot)
 指値/現在値: ${p.entry_price}
-損切り (逆指値/SL): ${p.stop_loss} (-${p.sl_pips} pips / 想定損失 -¥${p.estimated_loss_jpy})
-利確 (指値/TP): ${p.take_profit} (+${p.tp_pips} pips / 想定利益 +¥${p.estimated_profit_jpy})
-リスクリワード: 1 : 1.8
+損切り (逆指値/SL): ${p.stop_loss} (-${p.sl_pips} pips / 想定損失 -¥${p.estimated_loss_jpy.toLocaleString()})
+利確 (指値/TP): ${p.take_profit} (+${p.tp_pips} pips / 想定利益 +¥${p.estimated_profit_jpy.toLocaleString()})
+リスクリワード: ${p.risk_reward_ratio || '1 : 1.5'}
 安全度スコア: ${sig.confidence}%`;
+  }
 
   navigator.clipboard.writeText(text).then(() => {
-    showToastMessage('国内FX用の発注パラメータをクリップボードにコピーしました！', 'success');
+    let msg = '国内FX用の発注パラメータをコピーしました！';
+    if (isCfd) msg = '国内CFD用の発注パラメータをコピーしました！';
+    else if (isCrypto) msg = '暗号資産用の発注パラメータをコピーしました！';
+    showToastMessage(msg, 'success');
   }).catch(() => {
     showToastMessage('コピーに失敗しました', 'error');
   });
@@ -822,7 +1142,8 @@ async function placeQuickPaperOrder() {
 
     const json = await res.json();
     if (json.status === 'success') {
-      showToastMessage(`${sig.symbol} の仮想ポジション（${p.recommended_units}通貨）を発注しました！`, 'success');
+      const unitText = p.units_display || `${p.recommended_units}`;
+      showToastMessage(`${sig.symbol} の仮想ポジション（${unitText}）を発注しました！`, 'success');
       // Switch to portfolio tab
       document.querySelector('[data-tab="tab-paper"]').click();
       fetchPortfolio();
@@ -895,6 +1216,8 @@ async function runBacktestSimulation() {
   const risk = parseFloat(document.getElementById('bt-risk').value);
   const lookbackEl = document.getElementById('bt-lookback');
   const lookback = lookbackEl ? parseInt(lookbackEl.value) : 700;
+  const adxEl = document.getElementById('bt-adx');
+  const adxVal = adxEl ? adxEl.value : 'auto';
 
   try {
     const res = await fetch('/api/backtest', {
@@ -905,7 +1228,8 @@ async function runBacktestSimulation() {
         timeframe: timeframe,
         risk_pct: risk,
         initial_balance: 100000.0,
-        lookback: lookback
+        lookback: lookback,
+        adx_threshold: adxVal
       })
     });
 

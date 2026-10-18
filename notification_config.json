@@ -1,8 +1,8 @@
 {
   "enabled": true,
   "channel": "line_bot",
-  "line_bot_token": "txkw4e0BtonQ+71DJ2R9hOLyPA+QlA/MDvBWtqEO9UgYyhRifj7nKWN9Np+zJKys0okoN7oMTJbHsXbekxhKheCQHVicN9fu/FgmnoSDoo4rgXoSQXvd0niNkXPG15/wXD4sWaxHh2daShxx1btBGwdB04t89/1O/w1cDnyilFU=",
-  "line_bot_user_id": "U2daa6f5c217912ac43f41e35f0956cf0",
+  "line_bot_token": "",
+  "line_bot_user_id": "",
   "line_notify_token": "",
   "discord_webhook_url": "",
   "notify_on_strong_buy": true,

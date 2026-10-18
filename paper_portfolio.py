@@ -55,15 +55,28 @@ class PaperPortfolio:
         self.save()
         return {'status': 'success', 'balance': self.balance}
 
-    def open_position(self, symbol: str, side: str, entry_price: float, units: int, sl: float, tp: float, note: str = ""):
+    def open_position(self, symbol: str, side: str, entry_price: float, units: float, sl: float, tp: float, note: str = ""):
         pair_info = SUPPORTED_PAIRS.get(symbol)
         if not pair_info:
             return {'error': f'Unsupported symbol {symbol}'}
 
         quote_curr = pair_info.get('quote_currency', 'JPY')
-        pip_conv = 1.0 if quote_curr == 'JPY' else (110.0 if quote_curr == 'CAD' else 150.0)
-        decimals = 3 if quote_curr == 'JPY' else 5
-        margin = (units * entry_price * pip_conv) / 25.0
+        asset_type = pair_info.get('asset_type', 'forex')
+        leverage = pair_info.get('leverage', 25.0)
+        decimals = pair_info.get('decimals', 3 if quote_curr == 'JPY' else 5)
+        unit_name = pair_info.get('unit_name', '通貨')
+
+        if quote_curr == 'JPY':
+            pip_conv = 1.0
+        elif quote_curr == 'CAD':
+            pip_conv = 110.0
+        elif quote_curr in ['USD', 'USDT']:
+            pip_conv = 150.0
+        else:
+            pip_conv = 150.0
+
+        units = float(units)
+        margin = (units * entry_price * pip_conv) / leverage
 
         # Check balance
         used_margin = sum(p['margin'] for p in self.positions)
@@ -72,14 +85,20 @@ class PaperPortfolio:
             return {'error': f'余力証拠金不足です（必要: ¥{int(margin):,} / 有効余力: ¥{int(free_margin):,}）'}
 
         pos_id = str(uuid.uuid4())[:8]
+        lots_str = f"{units} {unit_name}" if asset_type == 'crypto' else f"{round(units / 100000.0, 3)} Lot"
+        units_str = f"{units} {unit_name}" if asset_type == 'crypto' else f"{int(units):,} 通貨"
+
         pos = {
             'id': pos_id,
             'symbol': symbol,
+            'asset_type': asset_type,
             'side': side.upper(),  # 'BUY' or 'SELL'
             'entry_time': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
             'entry_price': round(entry_price, decimals),
             'units': units,
-            'lots': round(units / 100000.0, 3),
+            'lots': round(units / 100000.0, 3) if asset_type == 'forex' else units,
+            'lots_display': lots_str,
+            'units_display': units_str,
             'margin': round(margin, 1),
             'stop_loss': round(sl, decimals),
             'take_profit': round(tp, decimals),
@@ -97,7 +116,16 @@ class PaperPortfolio:
         symbol = pos['symbol']
         pair_info = SUPPORTED_PAIRS.get(symbol, {})
         quote_curr = pair_info.get('quote_currency', 'JPY')
-        pip_conv = 1.0 if quote_curr == 'JPY' else (110.0 if quote_curr == 'CAD' else 150.0)
+        decimals = pair_info.get('decimals', 3 if quote_curr == 'JPY' else 5)
+        
+        if quote_curr == 'JPY':
+            pip_conv = 1.0
+        elif quote_curr == 'CAD':
+            pip_conv = 110.0
+        elif quote_curr in ['USD', 'USDT']:
+            pip_conv = 150.0
+        else:
+            pip_conv = 150.0
 
         entry_p = pos['entry_price']
         units = pos['units']
@@ -110,13 +138,15 @@ class PaperPortfolio:
         record = {
             'id': pos['id'],
             'symbol': pos['symbol'],
+            'asset_type': pos.get('asset_type', 'forex'),
             'side': pos['side'],
             'entry_time': pos['entry_time'],
             'exit_time': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
             'entry_price': pos['entry_price'],
-            'exit_price': round(exit_price, 4 if symbol == 'EUR/USD' else 3),
+            'exit_price': round(exit_price, decimals),
             'units': pos['units'],
-            'lots': pos['lots'],
+            'lots': pos.get('lots', 0),
+            'lots_display': pos.get('lots_display', ''),
             'margin': pos['margin'],
             'pnl_jpy': pnl,
             'reason': reason
@@ -176,8 +206,15 @@ class PaperPortfolio:
             price = current_prices.get(symbol, pos['entry_price'])
             pair_info = SUPPORTED_PAIRS.get(symbol, {})
             quote_curr = pair_info.get('quote_currency', 'JPY')
-            pip_conv = 1.0 if quote_curr == 'JPY' else (110.0 if quote_curr == 'CAD' else 150.0)
-            decimals = 3 if quote_curr == 'JPY' else 5
+            decimals = pair_info.get('decimals', 3 if quote_curr == 'JPY' else 5)
+            if quote_curr == 'JPY':
+                pip_conv = 1.0
+            elif quote_curr == 'CAD':
+                pip_conv = 110.0
+            elif quote_curr in ['USD', 'USDT']:
+                pip_conv = 150.0
+            else:
+                pip_conv = 150.0
 
             entry_p = pos['entry_price']
             units = pos['units']
