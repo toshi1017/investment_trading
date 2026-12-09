@@ -7,7 +7,7 @@
 // Application State
 const state = {
   currentMarket: 'all', // 'all', 'forex', 'crypto'
-  currentSymbol: 'EUR/USD',
+  currentSymbol: 'EUR/AUD',
   currentTimeframe: '1h',
   riskPct: 1.5,
   posFilter: 'all', // 'all', 'forex', 'crypto'
@@ -314,10 +314,10 @@ function setupEventListeners() {
 
 // Helper to identify asset class
 function getAssetType(symbol) {
-  if (['BTC/USDT', 'ETH/USDT', 'XRP/USDT', 'BNB/USDT'].includes(symbol) || symbol.includes('USDT')) {
+  if (['ADA/USDT', 'SOL/USDT', 'XRP/USDT', 'BNB/USDT'].includes(symbol) || symbol.includes('USDT')) {
     return 'crypto';
   }
-  if (['SILVER', 'COPPER', 'US500', 'GOLD', 'US100'].includes(symbol)) {
+  if (['SILVER', 'US500', 'US30', 'BRENT', 'US100'].includes(symbol)) {
     return 'cfd';
   }
   return 'forex';
@@ -349,7 +349,7 @@ function switchMarket(market, force = false, skipFetch = false) {
     if (iconEl) iconEl.className = 'fa-solid fa-gem text-emerald';
     boardGrid.classList.add('grid-5');
   } else if (market === 'all') {
-    if (titleEl) titleEl.textContent = '全市場マルチ表示（FX・暗号資産・CFD 13銘柄一括モニター）';
+    if (titleEl) titleEl.textContent = '全市場マルチ表示（FX・暗号資産・CFD 14銘柄一括モニター）';
     if (iconEl) iconEl.className = 'fa-solid fa-layer-group text-cyan';
     boardGrid.classList.add('grid-13');
   } else {
@@ -371,11 +371,11 @@ function switchMarket(market, force = false, skipFetch = false) {
   // 4. Ensure currentSymbol matches the market
   const currentAsset = getAssetType(state.currentSymbol);
   if (market === 'crypto' && currentAsset !== 'crypto') {
-    selectPair('BTC/USDT');
+    selectPair('ADA/USDT');
   } else if (market === 'cfd' && currentAsset !== 'cfd') {
     selectPair('SILVER');
   } else if (market === 'forex' && currentAsset !== 'forex') {
-    selectPair('EUR/USD');
+    selectPair('EUR/AUD');
   }
 
   // 5. Refresh market summary
@@ -483,10 +483,10 @@ function getCryptoIconHtml(symbol) {
 // Helper to get CFD icon
 function getCfdIconHtml(symbol) {
   if (symbol === 'SILVER') return '<span class="coin-icon-badge coin-silver" style="background: rgba(148, 163, 184, 0.2); color: #cbd5e1;"><i class="fa-solid fa-gem"></i></span>';
-  if (symbol === 'COPPER') return '<span class="coin-icon-badge coin-copper" style="background: rgba(180, 83, 9, 0.2); color: #f59e0b;"><i class="fa-solid fa-cube"></i></span>';
-  if (symbol === 'GOLD') return '<span class="coin-icon-badge coin-gold" style="background: rgba(234, 179, 8, 0.2); color: #facc15;"><i class="fa-solid fa-coins"></i></span>';
-  if (symbol === 'US100') return '<span class="coin-icon-badge coin-us100" style="background: rgba(56, 189, 248, 0.2); color: #38bdf8;"><i class="fa-solid fa-chart-line"></i></span>';
   if (symbol === 'US500') return '<span class="coin-icon-badge coin-us500" style="background: rgba(16, 185, 129, 0.2); color: #34d399;"><i class="fa-solid fa-arrow-trend-up"></i></span>';
+  if (symbol === 'US30') return '<span class="coin-icon-badge coin-us30" style="background: rgba(14, 165, 233, 0.2); color: #38bdf8;"><i class="fa-solid fa-city"></i></span>';
+  if (symbol === 'BRENT') return '<span class="coin-icon-badge coin-brent" style="background: rgba(100, 116, 139, 0.2); color: #94a3b8;"><i class="fa-solid fa-oil-can"></i></span>';
+  if (symbol === 'US100') return '<span class="coin-icon-badge coin-us100" style="background: rgba(99, 102, 241, 0.2); color: #818cf8;"><i class="fa-solid fa-chart-line"></i></span>';
   return '<span class="coin-icon-badge"><i class="fa-solid fa-gem text-emerald"></i></span>';
 }
 
@@ -605,8 +605,8 @@ function renderOverviewBoard(summaryList) {
       </div>
 
       <div class="card-bottom-meta">
-        <div class="mini-score-bar" title="安全度スコア: ${item.confidence}%">
-          <span class="text-xs">安全度:</span>
+        <div class="mini-score-bar" title="シグナル強度: ${item.confidence}%">
+          <span class="text-xs">強度:</span>
           <div class="mini-bar-track">
             <div class="mini-bar-fill" style="width: ${item.confidence}%;"></div>
           </div>
@@ -723,13 +723,10 @@ async function fetchOHLCVAndIndicators() {
   if (state.currentSymbol.endsWith('/JPY')) {
     precision = 3;
     minMove = 0.001;
-  } else if (state.currentSymbol === 'COPPER') {
-    precision = 4;
-    minMove = 0.0001;
-  } else if (state.currentSymbol === 'US100') {
+  } else if (['US100', 'US30'].includes(state.currentSymbol)) {
     precision = 1;
     minMove = 0.1;
-  } else if (['US500', 'GOLD'].includes(state.currentSymbol)) {
+  } else if (['US500', 'BRENT'].includes(state.currentSymbol)) {
     precision = 2;
     minMove = 0.01;
   } else if (state.currentSymbol === 'SILVER') {
@@ -812,7 +809,7 @@ async function fetchSignal() {
   const fill = document.getElementById('conf-meter-fill');
   const label = document.getElementById('conf-meter-label');
   fill.style.width = `${sig.confidence}%`;
-  label.textContent = `安全度: ${sig.confidence}%`;
+  label.textContent = `シグナル強度: ${sig.confidence}%`;
 
   // Reasons Checklist
   const reasonsList = document.getElementById('signal-reasons-list');
@@ -877,9 +874,11 @@ async function fetchSignal() {
     let diffUnit = 'pips';
     if (isCrypto) diffUnit = 'USDT';
     else if (isCfd) diffUnit = '$';
+    const slDist = plan.sl_distance_display || `${plan.sl_pips} ${diffUnit}`;
+    const tpDist = plan.tp_distance_display || `${plan.tp_pips} ${diffUnit}`;
 
-    document.getElementById('guide-sl').textContent = `${plan.stop_loss} (${plan.sl_pips} ${diffUnit})`;
-    document.getElementById('guide-tp').textContent = `${plan.take_profit} (${plan.tp_pips} ${diffUnit})`;
+    document.getElementById('guide-sl').textContent = `${plan.stop_loss} (${slDist})`;
+    document.getElementById('guide-tp').textContent = `${plan.take_profit} (${tpDist})`;
     document.getElementById('guide-rr').textContent = plan.risk_reward_ratio;
     document.getElementById('guide-loss').textContent = `-¥${plan.estimated_loss_jpy.toLocaleString()}`;
     document.getElementById('guide-profit').textContent = `+¥${plan.estimated_profit_jpy.toLocaleString()}`;
@@ -1070,22 +1069,22 @@ function copyOrderToClipboard() {
 売買区分: ${sig.action.includes('BUY') ? '買い (LONG / 新規買付)' : (sig.action.includes('SELL') ? '売り (SHORT / 新規売建)' : '様子見')}
 推奨取引数量: ${p.units_display || (p.recommended_units + ' ' + (p.unit_name || '枚'))}
 現在レート/目安: $${p.entry_price}
-損切り (逆指値/SL): ${p.stop_loss} (${p.sl_pips} ${diffUnit} / 想定損失 -¥${p.estimated_loss_jpy.toLocaleString()})
-利確 (指値/TP): ${p.take_profit} (${p.tp_pips} ${diffUnit} / 想定利益 +¥${p.estimated_profit_jpy.toLocaleString()})
+損切り (逆指値/SL): ${p.stop_loss} (-${p.sl_distance_display || (p.sl_pips + ' ' + diffUnit)} / 想定損失 -¥${p.estimated_loss_jpy.toLocaleString()})
+利確 (指値/TP): ${p.take_profit} (+${p.tp_distance_display || (p.tp_pips + ' ' + diffUnit)} / 想定利益 +¥${p.estimated_profit_jpy.toLocaleString()})
 リスクリワード比: ${p.risk_reward_ratio || '1 : 1.8'}
 必要証拠金目安: 約 ¥${p.required_margin_jpy.toLocaleString()} (レバレッジ${p.leverage}倍)
-安全度スコア: ${sig.confidence}%`;
+シグナル強度: ${sig.confidence}%`;
   } else if (isCrypto) {
     text = `【暗号資産 (Crypto) 取引所発注メモ】
 銘柄: ${sig.symbol} (${sig.name})
 売買区分: ${sig.action.includes('BUY') ? '買い (LONG / 新規買付)' : (sig.action.includes('SELL') ? '売り (SHORT / 空売り)' : '様子見')}
 注文数量: ${p.units_display || (p.recommended_units + ' ' + (p.unit_name || ''))}
 現在値/エントリー目安: ${p.entry_price} USDT
-損切り (Stop Loss): ${p.stop_loss} USDT (-${p.sl_pips} USDT / 想定損失 約-¥${p.estimated_loss_jpy.toLocaleString()})
-目標利確 (Take Profit): ${p.take_profit} USDT (+${p.tp_pips} USDT / 想定利益 約+¥${p.estimated_profit_jpy.toLocaleString()})
+損切り (Stop Loss): ${p.stop_loss} USDT (-${p.sl_distance_display || (p.sl_pips + ' pips')} / 想定損失 約-¥${p.estimated_loss_jpy.toLocaleString()})
+目標利確 (Take Profit): ${p.take_profit} USDT (+${p.tp_distance_display || (p.tp_pips + ' pips')} / 想定利益 約+¥${p.estimated_profit_jpy.toLocaleString()})
 リスクリワード比: ${p.risk_reward_ratio || '1 : 1.5'}
 必要証拠金目安: 約 ¥${p.required_margin_jpy.toLocaleString()} (レバレッジ${p.leverage}倍計算)
-判定安全度: ${sig.confidence}%`;
+シグナル強度: ${sig.confidence}%`;
   } else {
     text = `【国内FX 手動発注メモ】
 銘柄: ${sig.symbol} (${sig.name})
@@ -1095,7 +1094,7 @@ function copyOrderToClipboard() {
 損切り (逆指値/SL): ${p.stop_loss} (-${p.sl_pips} pips / 想定損失 -¥${p.estimated_loss_jpy.toLocaleString()})
 利確 (指値/TP): ${p.take_profit} (+${p.tp_pips} pips / 想定利益 +¥${p.estimated_profit_jpy.toLocaleString()})
 リスクリワード: ${p.risk_reward_ratio || '1 : 1.5'}
-安全度スコア: ${sig.confidence}%`;
+シグナル強度: ${sig.confidence}%`;
   }
 
   navigator.clipboard.writeText(text).then(() => {
@@ -1402,6 +1401,8 @@ async function fetchNotificationConfig() {
     document.getElementById('cfg-trigger-buy').checked = cfg.notify_on_buy !== false;
     document.getElementById('cfg-trigger-sell').checked = cfg.notify_on_sell !== false;
     document.getElementById('cfg-trigger-close').checked = cfg.notify_on_trade_closed !== false;
+    const earlyExitEl = document.getElementById('cfg-trigger-early-exit');
+    if (earlyExitEl) earlyExitEl.checked = cfg.notify_on_early_exit !== false;
 
     if (cfg.min_confidence) document.getElementById('cfg-min-conf').value = cfg.min_confidence;
     if (cfg.check_interval_minutes) document.getElementById('cfg-interval').value = cfg.check_interval_minutes;
@@ -1446,6 +1447,7 @@ async function saveNotificationConfig() {
     notify_on_strong_sell: document.getElementById('cfg-trigger-sell').checked,
     notify_on_sell: document.getElementById('cfg-trigger-sell').checked,
     notify_on_trade_closed: document.getElementById('cfg-trigger-close').checked,
+    notify_on_early_exit: document.getElementById('cfg-trigger-early-exit') ? document.getElementById('cfg-trigger-early-exit').checked : true,
     min_confidence: parseInt(document.getElementById('cfg-min-conf').value),
     check_interval_minutes: parseInt(document.getElementById('cfg-interval').value)
   };

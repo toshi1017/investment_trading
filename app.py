@@ -2,8 +2,9 @@
 Flask Web Application for FX Trading Assistant & Paper Trading
 """
 
+import os
 import sys
-import traceback
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
 # Prevent UnicodeEncodeError on Windows console & ensure immediate flushing
@@ -16,28 +17,38 @@ if hasattr(sys.stdout, 'reconfigure'):
 
 import pandas as pd
 from flask import Flask, render_template, jsonify, request
+from settings import APP_DEBUG, APP_HOST, APP_PORT, get_logger
 from trading_engine import (
     SUPPORTED_PAIRS,
     fetch_pair_data,
     compute_indicators,
     analyze_low_risk_signal,
+    get_signal_data,
     run_backtest
 )
 from paper_portfolio import PaperPortfolio
 from notifier import NotificationManager
 from background_scanner import BackgroundScanner
 
-import os
+logger = get_logger('app')
+
+DEFAULT_SYMBOL = next(iter(SUPPORTED_PAIRS))
+VALID_TIMEFRAMES = ('15m', '1h', '4h', '1d')
 
 app = Flask(__name__)
-app.debug = True  # Explicitly enable debug so reloader parent process does not launch scanner
+# Debug is OFF by default (the Werkzeug debugger allows remote code execution). Enable only via APP_DEBUG=true.
+app.debug = APP_DEBUG
 portfolio = PaperPortfolio()
 notifier = NotificationManager()
-scanner = BackgroundScanner(notifier)
+scanner = BackgroundScanner(notifier, portfolio=portfolio)
 
 # Ensure background scanner thread starts EXACTLY ONCE (only in reloader worker or non-debug mode)
 if os.environ.get('WERKZEUG_RUN_MAIN') == 'true' or not app.debug:
     scanner.start()
+
+
+def _timeframe_arg(value: str) -> str:
+    return value if value in VALID_TIMEFRAMES else '1h'
 
 @app.route('/')
 def index():
@@ -90,21 +101,19 @@ def get_market_summary():
         if category == 'all' or info.get('asset_type', 'forex') == category
     }
 
-    for symbol, info in target_pairs.items():
+    def build_item(symbol, info):
         try:
-            df = fetch_pair_data(symbol, timeframe='1h', limit=70)
-            df = compute_indicators(df)
+            df = get_signal_data(symbol, timeframe='1h')
             sig = analyze_low_risk_signal(df, symbol, account_balance=portfolio.balance)
-            
+
             cur_price = float(df['Close'].iloc[-1])
             prev_price = float(df['Close'].iloc[-2]) if len(df) > 1 else cur_price
             change_pips = (cur_price - prev_price) / info['pip_value']
             change_pct = ((cur_price - prev_price) / prev_price) * 100 if prev_price > 0 else 0.0
 
-            current_prices[symbol] = cur_price
-            decimals = info.get('decimals', 4 if symbol == 'EUR/USD' else 3)
+            decimals = info.get('decimals', 3)
 
-            summary.append({
+            return cur_price, {
                 'symbol': symbol,
                 'name': info['name'],
                 'asset_type': info.get('asset_type', 'forex'),
@@ -119,10 +128,10 @@ def get_market_summary():
                 'macd_status': sig.get('indicators', {}).get('macd_status', '中立'),
                 'trade_plan': sig.get('trade_plan', {}),
                 'reasons': sig.get('reasons', [])
-            })
+            }
         except Exception as e:
-            print(f"Error fetching summary for {symbol}: {e}")
-            summary.append({
+            logger.warning("Error fetching summary for %s: %s", symbol, e)
+            return None, {
                 'symbol': symbol,
                 'name': info['name'],
                 'asset_type': info.get('asset_type', 'forex'),
@@ -136,7 +145,15 @@ def get_market_summary():
                 'rsi': 50,
                 'trade_plan': {},
                 'reasons': []
-            })
+            }
+
+    # Fetch all symbols in parallel (data cache is thread-safe)
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        results = list(pool.map(lambda kv: (kv[0], build_item(*kv)), target_pairs.items()))
+    for symbol, (cur_price, item) in results:
+        summary.append(item)
+        if cur_price is not None:
+            current_prices[symbol] = cur_price
 
     # Update open positions with these latest prices
     portfolio_status = portfolio.update_positions_with_market_prices(current_prices)
@@ -147,7 +164,7 @@ def get_market_summary():
             try:
                 notifier.notify_trade_closed(closed_item)
             except Exception as e:
-                print(f"Error sending trade closed notification: {e}")
+                logger.warning("Error sending trade closed notification: %s", e)
 
     return jsonify({
         'status': 'success',
@@ -161,15 +178,16 @@ def get_ohlcv():
     """
     Return candlestick data formatted for Lightweight Charts, plus indicators
     """
-    symbol = request.args.get('symbol', 'USD/JPY')
-    timeframe = request.args.get('timeframe', '1h')
-    limit = int(request.args.get('limit', 200))
+    symbol = request.args.get('symbol', DEFAULT_SYMBOL)
+    timeframe = _timeframe_arg(request.args.get('timeframe', '1h'))
+    limit = max(20, min(int(request.args.get('limit', 200)), 2000))
 
     if symbol not in SUPPORTED_PAIRS:
         return jsonify({'status': 'error', 'message': f'Invalid symbol {symbol}'}), 400
 
     try:
-        df = fetch_pair_data(symbol, timeframe=timeframe, limit=max(limit, 200))
+        # Fetch extra warmup bars so EMA200 etc. are valid for the displayed window
+        df = fetch_pair_data(symbol, timeframe=timeframe, limit=limit + 300)
         df = compute_indicators(df)
         if len(df) > limit:
             df = df.iloc[-limit:]
@@ -250,7 +268,7 @@ def get_ohlcv():
             'rsi': rsi_series
         })
     except Exception as e:
-        traceback.print_exc()
+        logger.exception("ohlcv failed")
         return jsonify({'status': 'error', 'message': str(e)}), 500
 
 @app.route('/api/signal', methods=['GET'])
@@ -258,25 +276,26 @@ def get_signal():
     """
     Get detailed signal and lot recommendations
     """
-    symbol = request.args.get('symbol', 'USD/JPY')
-    timeframe = request.args.get('timeframe', '1h')
-    risk_pct = float(request.args.get('risk_pct', 1.5))
+    symbol = request.args.get('symbol', DEFAULT_SYMBOL)
+    timeframe = _timeframe_arg(request.args.get('timeframe', '1h'))
+    risk_pct = max(0.1, min(float(request.args.get('risk_pct', 1.5)), 10.0))
 
     if symbol not in SUPPORTED_PAIRS:
         return jsonify({'status': 'error', 'message': f'Invalid symbol {symbol}'}), 400
 
     try:
-        df = fetch_pair_data(symbol, timeframe=timeframe, limit=200)
-        df = compute_indicators(df)
+        # Same data preparation as the background scanner -> dashboard and LINE always agree
+        df = get_signal_data(symbol, timeframe=timeframe)
         sig = analyze_low_risk_signal(
             df,
             symbol,
             account_balance=portfolio.balance,
-            risk_pct=risk_pct
+            risk_pct=risk_pct,
+            timeframe=timeframe
         )
         return jsonify({'status': 'success', 'data': sig})
     except Exception as e:
-        traceback.print_exc()
+        logger.exception("signal failed")
         return jsonify({'status': 'error', 'message': str(e)}), 500
 
 @app.route('/api/backtest', methods=['POST'])
@@ -285,8 +304,8 @@ def run_backtest_endpoint():
     Execute backtest
     """
     data = request.json or {}
-    symbol = data.get('symbol', 'USD/JPY')
-    timeframe = data.get('timeframe', '1h')
+    symbol = data.get('symbol', DEFAULT_SYMBOL)
+    timeframe = _timeframe_arg(data.get('timeframe', '1h'))
     risk_pct = float(data.get('risk_pct', 1.5))
     initial_balance = float(data.get('initial_balance', 100000.0))
     lookback = int(data.get('lookback', 350))
@@ -308,16 +327,16 @@ def run_backtest_endpoint():
         if symbol in valid_all_symbols:
             if symbol == 'ALL_FOREX':
                 target_syms = [s for s, i in SUPPORTED_PAIRS.items() if i.get('asset_type') == 'forex']
-                label = 'ALL_FOREX (FX高勝率厳選4銘柄合算)'
+                label = f'ALL_FOREX (FX厳選{len(target_syms)}銘柄合算)'
             elif symbol == 'ALL_CRYPTO':
                 target_syms = [s for s, i in SUPPORTED_PAIRS.items() if i.get('asset_type') == 'crypto']
-                label = 'ALL_CRYPTO (暗号資産全4銘柄合算)'
+                label = f'ALL_CRYPTO (暗号資産全{len(target_syms)}銘柄合算)'
             elif symbol == 'ALL_CFD':
                 target_syms = [s for s, i in SUPPORTED_PAIRS.items() if i.get('asset_type') == 'cfd']
-                label = 'ALL_CFD (CFD厳選5銘柄合算)'
+                label = f'ALL_CFD (CFD厳選{len(target_syms)}銘柄合算)'
             else:
                 target_syms = list(SUPPORTED_PAIRS.keys())
-                label = 'ALL (全13銘柄合算)'
+                label = f'ALL (全{len(target_syms)}銘柄合算)'
 
             pair_breakdown = {}
             total_pnl = 0.0
@@ -327,10 +346,10 @@ def run_backtest_endpoint():
             total_profit = 0.0
             total_loss = 0.0
             all_trades = []
-
             max_dds = []
-            for sym in target_syms:
-                res = run_backtest(
+
+            def _run_single(sym):
+                return sym, run_backtest(
                     sym,
                     timeframe=timeframe,
                     initial_balance=initial_balance,
@@ -338,6 +357,13 @@ def run_backtest_endpoint():
                     lookback=lookback,
                     adx_threshold=adx_threshold
                 )
+
+            max_workers = min(len(target_syms), 6)
+            with ThreadPoolExecutor(max_workers=max_workers) as executor:
+                results_map = dict(executor.map(_run_single, target_syms))
+
+            for sym in target_syms:
+                res = results_map[sym]
                 pair_breakdown[sym] = {
                     'net_pnl': res['net_pnl'],
                     'roi_pct': res['roi_pct'],
@@ -390,7 +416,7 @@ def run_backtest_endpoint():
         )
         return jsonify({'status': 'success', 'data': results})
     except Exception as e:
-        traceback.print_exc()
+        logger.exception("backtest failed")
         return jsonify({'status': 'error', 'message': str(e)}), 500
 
 @app.route('/api/portfolio', methods=['GET'])
@@ -500,9 +526,8 @@ def handle_notification_config():
             scanner.interval_minutes = int(data['check_interval_minutes'])
         return jsonify(res)
     else:
-        # Mask sensitive token slightly for security if present
-        cfg = notifier.config.copy()
-        return jsonify({'status': 'success', 'config': cfg})
+        # Secrets are masked (****abcd); sending a masked value back keeps the stored secret unchanged
+        return jsonify({'status': 'success', 'config': notifier.get_public_config()})
 
 @app.route('/api/notifications/test', methods=['POST'])
 def test_notification():
@@ -510,45 +535,58 @@ def test_notification():
     Send a test notification
     """
     data = request.json or {}
-    # Temporarily apply submitted test settings if provided
+    now_str = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+    # Submitted values are used only for this request (shared config is never mutated);
+    # masked/empty values fall back to the stored secret.
     if data:
         channel = data.get('channel', notifier.config.get('channel', 'line_bot'))
         if channel == 'line_bot':
-            token = data.get('line_bot_token', notifier.config.get('line_bot_token'))
-            uid = data.get('line_bot_user_id', notifier.config.get('line_bot_user_id'))
-            test_msg = f"🔔【FX SMART SHIELD】\nLINE通知のテスト送信に成功しました！\n低リスクシグナル検知時にこの通知が届きます。\n日時: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}"
-            
-            # Temporary override for test
-            orig_token = notifier.config.get('line_bot_token')
-            orig_uid = notifier.config.get('line_bot_user_id')
-            notifier.config['line_bot_token'] = token
-            notifier.config['line_bot_user_id'] = uid
-            res = notifier.send_line_messaging_api(test_msg)
-            notifier.config['line_bot_token'] = orig_token
-            notifier.config['line_bot_user_id'] = orig_uid
-            return jsonify(res)
+            test_msg = f"🔔【FX SMART SHIELD】\nLINE通知のテスト送信に成功しました！\n低リスクシグナル検知時にこの通知が届きます。\n日時: {now_str}"
+            return jsonify(notifier.send_line_messaging_api(
+                test_msg,
+                token=notifier.resolve_override('line_bot_token', data.get('line_bot_token')),
+                user_id=notifier.resolve_override('line_bot_user_id', data.get('line_bot_user_id'))))
         elif channel == 'discord':
-            webhook = data.get('discord_webhook_url', notifier.config.get('discord_webhook_url'))
-            test_msg = f"🔔 **【FX SMART SHIELD】**\nDiscord通知のテスト送信に成功しました！\n低リスクシグナル検知時にこの通知が届きます。\n日時: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}"
-            
-            orig_webhook = notifier.config.get('discord_webhook_url')
-            notifier.config['discord_webhook_url'] = webhook
-            res = notifier.send_discord(test_msg)
-            notifier.config['discord_webhook_url'] = orig_webhook
-            return jsonify(res)
+            test_msg = f"🔔 **【FX SMART SHIELD】**\nDiscord通知のテスト送信に成功しました！\n低リスクシグナル検知時にこの通知が届きます。\n日時: {now_str}"
+            return jsonify(notifier.send_discord(
+                test_msg, webhook_url=notifier.resolve_override('discord_webhook_url', data.get('discord_webhook_url'))))
         elif channel == 'line_notify':
-            token = data.get('line_notify_token', notifier.config.get('line_notify_token'))
-            test_msg = f"\n🔔【FX SMART SHIELD】\nLINE Notifyテスト送信に成功しました！\n日時: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}"
-            orig_token = notifier.config.get('line_notify_token')
-            notifier.config['line_notify_token'] = token
-            res = notifier.send_line_notify(test_msg)
-            notifier.config['line_notify_token'] = orig_token
-            return jsonify(res)
+            test_msg = f"\n🔔【FX SMART SHIELD】\nLINE Notifyテスト送信に成功しました！\n日時: {now_str}"
+            return jsonify(notifier.send_line_notify(
+                test_msg, token=notifier.resolve_override('line_notify_token', data.get('line_notify_token'))))
 
-    test_msg = f"🔔【FX SMART SHIELD】\n通知のテスト送信に成功しました！\n日時: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}"
-    res = notifier.send_text(test_msg)
-    return jsonify(res)
+    test_msg = f"🔔【FX SMART SHIELD】\n通知のテスト送信に成功しました！\n日時: {now_str}"
+    return jsonify(notifier.send_text(test_msg))
+
+APP_LOCK_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '.app.lock')
+
+def _acquire_app_lock():
+    try:
+        f = open(APP_LOCK_FILE, 'a+')
+        if os.name == 'nt':
+            import msvcrt
+            try:
+                msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+            except (OSError, IOError):
+                logger.error("別のSMART SHIELDインスタンスが既に起動しています。多重起動を防止するため終了します。")
+                print("【エラー】別のSMART SHIELDインスタンスが既に起動しています。多重起動を防止するため終了します。", file=sys.stderr)
+                sys.exit(1)
+        return f
+    except Exception as e:
+        logger.warning("App lock check warning: %s", e)
+        return None
 
 if __name__ == '__main__':
-    print("Starting FX Trading Assistant Server on http://localhost:5000")
-    app.run(host='0.0.0.0', port=5000, debug=True)
+    _lock_handle = _acquire_app_lock()
+    url = f"http://{'localhost' if APP_HOST in ('127.0.0.1', '0.0.0.0') else APP_HOST}:{APP_PORT}"
+    if APP_DEBUG:
+        logger.warning("DEBUG mode is ON. Do not expose this server to other devices.")
+        app.run(host=APP_HOST, port=APP_PORT, debug=True)
+    else:
+        try:
+            from waitress import serve
+            logger.info("Starting SMART SHIELD (waitress) on %s", url)
+            serve(app, host=APP_HOST, port=APP_PORT, threads=8)
+        except ImportError:
+            logger.info("Starting SMART SHIELD (Flask) on %s", url)
+            app.run(host=APP_HOST, port=APP_PORT, debug=False, threaded=True)

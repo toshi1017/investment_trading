@@ -1,0 +1,12 @@
+{
+  "_comment": "重要指標カレンダー。datetime はタイムゾーン付きISO形式（+09:00=JST）。currencies に USD を含むイベントは全銘柄に適用、それ以外は該当通貨を含む銘柄のみ。before_min/after_min は発表前後の新規エントリー停止時間(分)。heuristics は日付推定ルールのON/OFF。FOMCの日程はFRBの公表スケジュールに基づく。BOJ/ECB/RBAや米CPIの正確な日付は各公式サイトで確認して追加してください。",
+  "heuristics": {
+    "nfp": true,
+    "us_cpi": true,
+    "rba": true
+  },
+  "events": [
+    {"name": "FOMC政策金利発表", "datetime": "2026-10-28T14:00:00-04:00", "currencies": ["USD"], "before_min": 120, "after_min": 120},
+    {"name": "FOMC政策金利発表", "datetime": "2026-12-09T14:00:00-05:00", "currencies": ["USD"], "before_min": 120, "after_min": 120}
+  ]
+}

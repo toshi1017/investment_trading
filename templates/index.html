@@ -55,7 +55,7 @@
           <i class="fa-solid fa-layer-group tab-nav-icon text-cyan"></i>
           <div class="tab-nav-text">
             <span class="tab-main-label">全市場マルチ表示</span>
-            <span class="tab-sub-label">FX・暗号資産・CFD 13銘柄一括モニター</span>
+            <span class="tab-sub-label">FX・暗号資産・CFD 14銘柄一括モニター</span>
           </div>
           <span class="market-pill-badge all-badge">全市場</span>
         </button>
@@ -73,7 +73,7 @@
           <i class="fa-brands fa-bitcoin tab-nav-icon text-amber"></i>
           <div class="tab-nav-text">
             <span class="tab-main-label">暗号資産 (Crypto)</span>
-            <span class="tab-sub-label">BTC・ETH・XRP・BNB (USDT)</span>
+            <span class="tab-sub-label">ADA・DOGE・SOL・XRP (USDT)</span>
           </div>
           <span class="market-pill-badge crypto-badge">暗号資産</span>
         </button>
@@ -82,7 +82,7 @@
           <i class="fa-solid fa-gem tab-nav-icon text-emerald"></i>
           <div class="tab-nav-text">
             <span class="tab-main-label">CFD (商品・指数)</span>
-            <span class="tab-sub-label">SILVER・COPPER・US500・GOLD・US100</span>
+            <span class="tab-sub-label">SILVER・US500・US30・BRENT・US100・COPPER</span>
           </div>
           <span class="market-pill-badge cfd-badge">CFD</span>
         </button>
@@ -95,7 +95,7 @@
     <div class="overview-board-header">
       <div class="overview-title">
         <i class="fa-solid fa-layer-group text-cyan" id="overview-icon"></i>
-        <span id="overview-board-title-text">全市場マルチ表示（FX・暗号資産・CFD 13銘柄一括モニター）</span>
+        <span id="overview-board-title-text">全市場マルチ表示（FX・暗号資産・CFD 14銘柄一括モニター）</span>
       </div>
       <span class="overview-hint"><i class="fa-solid fa-arrow-pointer"></i> カードをクリックしてチャートを即座に切替</span>
     </div>
@@ -125,21 +125,23 @@
       <!-- Chart Controls Header -->
       <div class="chart-header">
         <div class="pair-selector-group" id="pair-selector">
-          <!-- Forex Pairs (高勝率厳選3銘柄) -->
-          <button class="pair-btn active" data-symbol="EUR/USD" data-asset="forex">EUR/USD</button>
+          <!-- Forex Pairs (高勝率厳選4銘柄) -->
+          <button class="pair-btn active" data-symbol="EUR/AUD" data-asset="forex">EUR/AUD</button>
+          <button class="pair-btn" data-symbol="NZD/JPY" data-asset="forex">NZD/JPY</button>
+          <button class="pair-btn" data-symbol="USD/JPY" data-asset="forex">USD/JPY</button>
           <button class="pair-btn" data-symbol="GBP/USD" data-asset="forex">GBP/USD</button>
-          <button class="pair-btn" data-symbol="AUD/JPY" data-asset="forex">AUD/JPY</button>
           <!-- Crypto Pairs -->
-          <button class="pair-btn crypto-pair-btn" data-symbol="BTC/USDT" data-asset="crypto"><i class="fa-brands fa-bitcoin"></i> BTC/USDT</button>
-          <button class="pair-btn crypto-pair-btn" data-symbol="ETH/USDT" data-asset="crypto"><i class="fa-brands fa-ethereum"></i> ETH/USDT</button>
+          <button class="pair-btn crypto-pair-btn" data-symbol="ADA/USDT" data-asset="crypto"><i class="fa-solid fa-layer-group"></i> ADA/USDT</button>
+          <button class="pair-btn crypto-pair-btn" data-symbol="DOGE/USDT" data-asset="crypto"><i class="fa-solid fa-dog"></i> DOGE/USDT</button>
+          <button class="pair-btn crypto-pair-btn" data-symbol="SOL/USDT" data-asset="crypto"><i class="fa-solid fa-bolt"></i> SOL/USDT</button>
           <button class="pair-btn crypto-pair-btn" data-symbol="XRP/USDT" data-asset="crypto"><i class="fa-solid fa-xmark"></i> XRP/USDT</button>
-          <button class="pair-btn crypto-pair-btn" data-symbol="BNB/USDT" data-asset="crypto"><i class="fa-solid fa-coins"></i> BNB/USDT</button>
-          <!-- CFD Pairs (全期間黒字 厳選5銘柄) -->
+          <!-- CFD Pairs (高勝率厳選6銘柄) -->
           <button class="pair-btn cfd-pair-btn" data-symbol="SILVER" data-asset="cfd"><i class="fa-solid fa-gem"></i> SILVER</button>
-          <button class="pair-btn cfd-pair-btn" data-symbol="COPPER" data-asset="cfd"><i class="fa-solid fa-cube"></i> COPPER</button>
           <button class="pair-btn cfd-pair-btn" data-symbol="US500" data-asset="cfd"><i class="fa-solid fa-arrow-trend-up"></i> US500</button>
-          <button class="pair-btn cfd-pair-btn" data-symbol="GOLD" data-asset="cfd"><i class="fa-solid fa-coins"></i> GOLD</button>
+          <button class="pair-btn cfd-pair-btn" data-symbol="US30" data-asset="cfd"><i class="fa-solid fa-city"></i> US30</button>
+          <button class="pair-btn cfd-pair-btn" data-symbol="BRENT" data-asset="cfd"><i class="fa-solid fa-oil-can"></i> BRENT</button>
           <button class="pair-btn cfd-pair-btn" data-symbol="US100" data-asset="cfd"><i class="fa-solid fa-chart-line"></i> US100</button>
+          <button class="pair-btn cfd-pair-btn" data-symbol="COPPER" data-asset="cfd"><i class="fa-solid fa-cube"></i> COPPER</button>
         </div>
 
         <div class="chart-options">
@@ -168,7 +170,7 @@
       <!-- Current Price & Signal Highlight Banner -->
       <div class="price-banner" id="price-banner">
         <div class="price-main">
-          <span class="pair-name-display" id="disp-pair">EUR/USD (ユーロ/米ドル)</span>
+          <span class="pair-name-display" id="disp-pair">EUR/AUD (ユーロ/豪ドル)</span>
           <span class="pair-price-display font-mono" id="disp-price">---.--</span>
           <span class="pair-change font-mono" id="disp-change">0.0 (0.00%)</span>
         </div>
@@ -182,7 +184,7 @@
           </div>
           <div class="confidence-meter" id="conf-meter-wrapper" title="低リスク条件の合致スコア">
             <div class="confidence-fill" id="conf-meter-fill" style="width: 50%;"></div>
-            <span class="confidence-label font-mono" id="conf-meter-label">安全度: 50%</span>
+            <span class="confidence-label font-mono" id="conf-meter-label">シグナル強度: 50%</span>
           </div>
         </div>
       </div>
@@ -246,7 +248,7 @@
                   <th>現在レート</th>
                   <th>ステータス</th>
                   <th>MACD判定</th>
-                  <th>安全度</th>
+                  <th>シグナル強度</th>
                   <th>切替</th>
                 </tr>
               </thead>
@@ -453,26 +455,28 @@
                   <optgroup label="🌟 ポートフォリオ一括検証">
                     <option value="ALL_FOREX" selected>🌐 FX高勝率厳選4銘柄一括合算</option>
                     <option value="ALL_CRYPTO">🪙 暗号資産全4銘柄一括合算</option>
-                    <option value="ALL_CFD">💎 CFD厳選5銘柄一括合算（高PF/高利益）</option>
-                    <option value="ALL">🌟 全13銘柄一括（総合合算）</option>
+                    <option value="ALL_CFD">💎 CFD厳選6銘柄一括合算（高PF/高利益）</option>
+                    <option value="ALL">🌟 全14銘柄一括（総合合算）</option>
                   </optgroup>
-                  <optgroup label="💎 CFD (商品・指数先物) 全期間黒字 厳選5銘柄">
-                    <option value="SILVER">SILVER (銀先物・勝率52% / 2年純利益+4.4万円 / PF 1.92)</option>
-                    <option value="COPPER">COPPER (銅先物・勝率50% / 2年純利益+3.0万円 / PF 1.79)</option>
-                    <option value="GOLD">GOLD (金先物・勝率48% / 2年純利益+3.1万円 / PF 1.65)</option>
-                    <option value="US500">US500 (S&P 500・勝率62% / 年間純利益+1.5万円 / PF 2.88)</option>
-                    <option value="US100">US100 (ナスダック100・勝率71% / 年間純利益+3.2万円 / PF 5.91)</option>
+                  <optgroup label="💎 CFD (商品・指数先物) 厳選高勝率6銘柄">
+                    <option value="US100">US100 (ナスダック100・勝率70% / 2年純利益+4.8万円 / PF 2.98)</option>
+                    <option value="US30">US30 (NYダウ30・勝率53% / 2年純利益+4.5万円 / PF 3.12)</option>
+                    <option value="SILVER">SILVER (銀先物・勝率65% / 2年純利益+3.5万円 / PF 3.16)</option>
+                    <option value="BRENT">BRENT (ブレント原油・勝率59% / 2年純利益+2.1万円 / PF 2.50)</option>
+                    <option value="COPPER">COPPER (銅先物・勝率60% / 2年純利益+1.3万円 / PF 1.83)</option>
+                    <option value="US500">US500 (S&P 500・勝率50% / 2年純利益+1.1万円 / PF 1.62)</option>
                   </optgroup>
-                  <optgroup label="🪙 暗号資産 (Crypto)">
-                    <option value="BTC/USDT">BTC/USDT (ビットコイン)</option>
-                    <option value="ETH/USDT">ETH/USDT (イーサリアム)</option>
-                    <option value="XRP/USDT">XRP/USDT (リップル)</option>
-                    <option value="BNB/USDT">BNB/USDT (バイナンスコイン)</option>
+                  <optgroup label="🪙 暗号資産 (Crypto) 高勝率厳選4銘柄">
+                    <option value="ADA/USDT">ADA/USDT (エイダ・勝率70% / 2年純利益+1.4万円 / PF 4.02)</option>
+                    <option value="DOGE/USDT">DOGE/USDT (ドージコイン・勝率71% / 2年純利益+0.8万円 / PF 3.40)</option>
+                    <option value="SOL/USDT">SOL/USDT (ソラナ・勝率50% / 2年純利益+0.4万円 / PF 1.31)</option>
+                    <option value="XRP/USDT">XRP/USDT (リップル・直近1年勝率50% / PF 1.36)</option>
                   </optgroup>
-                  <optgroup label="📈 FX (外国為替) 高勝率厳選3銘柄">
-                    <option value="GBP/USD">GBP/USD (ポンド/米ドル・通算勝率100% 収益1位)</option>
-                    <option value="AUD/JPY">AUD/JPY (豪ドル/円・全期間安定黒字・収益2位)</option>
-                    <option value="EUR/USD">EUR/USD (ユーロ/米ドル・世界最大流動性)</option>
+                  <optgroup label="📈 FX (外国為替) 高勝率厳選4銘柄">
+                    <option value="EUR/AUD">EUR/AUD (ユーロ/豪ドル・勝率100% / 2年純利益+1.3万円)</option>
+                    <option value="NZD/JPY">NZD/JPY (NZドル/円・勝率62% / 2年純利益+0.8万円 / PF 2.18)</option>
+                    <option value="USD/JPY">USD/JPY (米ドル/円・勝率55% / 2年純利益+0.8万円 / PF 2.08)</option>
+                    <option value="GBP/USD">GBP/USD (ポンド/米ドル・勝率86% / 2年純利益+1.0万円 / PF 9.97)</option>
                   </optgroup>
                 </select>
               </div>
@@ -610,7 +614,7 @@
         <div class="setting-toggle-row">
           <div>
             <strong>自動通知を有効にする</strong>
-            <div class="text-muted text-xs">バックグラウンドで全5通貨ペアを定期監視します</div>
+            <div class="text-muted text-xs">バックグラウンドで全14銘柄を定期監視します</div>
           </div>
           <label class="switch">
             <input type="checkbox" id="cfg-notify-enabled">
@@ -704,12 +708,16 @@
             <input type="checkbox" id="cfg-trigger-close" checked>
             <span>利確・損切り決済時</span>
           </label>
+          <label class="checkbox-label" title="含み益乗車時の失速・早期利食い推奨や、トレンド逆転時の早期撤退警報を通知">
+            <input type="checkbox" id="cfg-trigger-early-exit" checked>
+            <span>早期利確・撤退警報</span>
+          </label>
         </div>
 
         <!-- Confidence & Interval Controls -->
         <div class="settings-row-2col" style="margin-top: 1rem;">
           <div class="form-group">
-            <label>最低安全度スコア（フィルター）</label>
+            <label>最低シグナル強度（フィルター）</label>
             <select id="cfg-min-conf" class="form-select">
               <option value="50">50%以上 (標準)</option>
               <option value="60" selected>60%以上 (推奨・低リスク重視)</option>
@@ -743,6 +751,6 @@
   <div class="toast-container" id="toast-container"></div>
 
   <!-- Custom JavaScript -->
-  <script src="/static/js/app.js"></script>
+  <script src="/static/js/app.js?v=20261030_cfd"></script>
 </body>
 </html>
