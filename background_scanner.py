@@ -122,13 +122,22 @@ class BackgroundScanner:
                     self._lock_file.close()
                     self._lock_file = None
                     return
+            else:
+                import fcntl
+                try:
+                    fcntl.flock(self._lock_file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except (OSError, IOError):
+                    logger.warning("別のBackgroundScannerプロセスが既に起動しているため、スキャナー開始をスキップします。")
+                    self._lock_file.close()
+                    self._lock_file = None
+                    return
         except Exception as e:
             logger.warning("Could not acquire scanner process lock: %s", e)
 
         self.is_running = True
         self.thread = threading.Thread(target=self._run_loop, daemon=True, name='BackgroundScanner')
         self.thread.start()
-        logger.info("Background market scanner started (bar-close aligned, fallback every %s min).",
+        logger.info("Background market scanner started (bar-close aligned, active fallback every %s min).",
                     self.notifier.config.get('check_interval_minutes', self.interval_minutes))
 
     def stop(self):
@@ -139,6 +148,12 @@ class BackgroundScanner:
                     import msvcrt
                     try:
                         msvcrt.locking(self._lock_file.fileno(), msvcrt.LK_UNLCK, 1)
+                    except Exception:
+                        pass
+                else:
+                    import fcntl
+                    try:
+                        fcntl.flock(self._lock_file.fileno(), fcntl.LOCK_UN)
                     except Exception:
                         pass
                 self._lock_file.close()
@@ -165,8 +180,19 @@ class BackgroundScanner:
     def _fallback_interval_sec(self) -> int:
         return max(60, int(self.notifier.config.get('check_interval_minutes', self.interval_minutes)) * 60)
 
+    def _is_symbol_active(self, symbol: str) -> bool:
+        """Return True if the symbol has an active signal being tracked or an open paper position."""
+        if self.portfolio is not None and any(p.get('symbol') == symbol for p in self.portfolio.positions):
+            return True
+        with self._lock:
+            state = self.pair_states.get(symbol, {})
+            return state.get('direction') in ('BUY', 'SELL')
+
     def _is_due(self, symbol: str, now_ts: float) -> tuple:
-        """Return (due, force_refresh)."""
+        """Return (due, force_refresh).
+        - Idle (NEUTRAL) symbols scan once per 1h bar close (+ data delay + grace), with a 60m safety fallback.
+        - Active (BUY/SELL or open position) symbols also poll every `check_interval_minutes` for timely exits.
+        """
         last_attempt = self._last_attempt.get(symbol, 0)
         since = now_ts - last_attempt
         last_bar = self._last_bar_start.get(symbol)
@@ -177,7 +203,8 @@ class BackgroundScanner:
         now = pd.Timestamp(now_ts, unit='s', tz='UTC')
         if now >= next_bar_ready and self._new_bar_attempts.get(symbol, 0) < NEW_BAR_MAX_ATTEMPTS and since >= NEW_BAR_RETRY_SEC:
             return True, True
-        if since >= self._fallback_interval_sec():
+        fallback_sec = self._fallback_interval_sec() if self._is_symbol_active(symbol) else max(3600, self._fallback_interval_sec())
+        if since >= fallback_sec:
             return True, False
         return False, False
 

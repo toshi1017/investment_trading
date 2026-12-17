@@ -600,6 +600,35 @@ def test_daily_archive_file_handler_rotates_to_old_dir(tmp_path):
         handler.close()
 
 
+def test_scanner_is_due_hourly_when_idle_and_5min_when_active(tmp_path):
+    from background_scanner import BackgroundScanner
+
+    nm = NotificationManager(config_path=str(tmp_path / 'cfg.json'))
+    nm.config['check_interval_minutes'] = 5
+    scanner = BackgroundScanner(nm)
+    scanner.state_file = str(tmp_path / 'state.json')
+
+    # Bar 10:00 UTC closed at 11:00 UTC; scanned at 11:02 UTC
+    bar_start = pd.Timestamp('2026-12-17 10:00:00', tz='UTC')
+    t_scan = pd.Timestamp('2026-12-17 11:02:00', tz='UTC').timestamp()
+    scanner._last_bar_start['EUR/AUD'] = bar_start
+    scanner._last_attempt['EUR/AUD'] = t_scan
+    scanner._new_bar_attempts['EUR/AUD'] = 0
+    scanner.pair_states['EUR/AUD'] = {'direction': 'NEUTRAL'}
+
+    # 10 minutes later (11:12 UTC): idle symbol should NOT be due yet
+    t_plus_10m = t_scan + 600
+    assert scanner._is_due('EUR/AUD', t_plus_10m) == (False, False)
+
+    # Next bar close + 90s grace (12:01:30 UTC): idle symbol IS due with force_refresh=True
+    t_next_bar = pd.Timestamp('2026-12-17 12:01:35', tz='UTC').timestamp()
+    assert scanner._is_due('EUR/AUD', t_next_bar) == (True, True)
+
+    # Active BUY symbol: 10 minutes later (11:12 UTC) SHOULD be due (5m fallback)
+    scanner.pair_states['EUR/AUD'] = {'direction': 'BUY'}
+    assert scanner._is_due('EUR/AUD', t_plus_10m) == (True, False)
+
+
 
 
 
